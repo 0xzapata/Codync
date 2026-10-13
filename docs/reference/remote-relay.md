@@ -146,6 +146,7 @@ codync://pair?v=3&name=<pct>&id=<computerId>&sk=<signPub>&bk=<boxPub>&code=<pair
    ```json
    {"id":1,"m":"pair","b":{"code":"<code>","name":"Kevin's iPhone","platform":"ios"}}
    ```
+   `platform` 接受 `"ios" | "android" | "macos"`，其他值回 `400`（code 不會被用掉）。
 4. host 驗 code（常數時間比較、未過期、未用過）→ 刪除該 code → 新增裝置列（`source=local`，`grant_id=NULL`，`scopes=["control","screen"]`，無 lease）→ 回 `{"id":1,"ok":{"computerId":"…","name":"…"}}` → **關閉這條 channel，close code `4100 paired`**（中繼：host 依序送 `data`（回應）→ `close {link, code:4100}` → 新 ACL（移除 offer、加入 dk）；同一條 host socket 保序，所以回應一定先到）。
 5. client 收到 `4100` 立即以一般模式重連（§7.5，不帶 `pair`）。直連與中繼行為相同；DO 不需要「升級」pairing socket。
 
@@ -295,14 +296,14 @@ blob = epk(32) ‖ sig(64) ‖ ct
 | request | d→h | `{"id":N,"m":"<method>","b":<body 或 null>}` |
 | 成功 | h→d | `{"id":N,"ok":<與 HTTP 回應 body 相同的 JSON>}` |
 | 失敗 | h→d | `{"id":N,"err":{"status":<HTTP 狀態碼>,"message":"…"}}`（status 對應今日 `ApiError`：400/403/404/500） |
-| 訂閱 | d→h | `{"id":N,"sub":"events","b":{"since":<rev>,"client":"ios"|"mac"}}` 或 `{"id":N,"sub":"term","b":{"term":"<id>"}}` |
+| 訂閱 | d→h | `{"id":N,"sub":"events","b":{"since":<rev>,"client":"ios"|"android"|"mac"}}` 或 `{"id":N,"sub":"term","b":{"term":"<id>"}}` |
 | 串流事件 | h→d | `{"id":N,"ev":<與今日 SSE `data:` 完全相同的 JSON>}` |
 | 串流結束 | h→d | `{"id":N,"end":true}`（term exit 之後）或 `err` |
 | 取消 | d→h | `{"id":N,"cancel":true}`：訂閱 → host 停止串流並回 `end`；一般 request → host 丟棄回應（**不中止已開始的 mutation**） |
 
 - `id`：device 端遞增 u32，連線內唯一。
 - 每條 channel 最多 32 個進行中的 request、4 個訂閱；超過回 `err 429`。
-- `events` 訂閱的語意與 SSE 完全相同（先 subscribe、再 catch-up、`hello` 在最前、落後時送 `{"type":"resync"}`）；`client == "ios"` 時計入 `hub.ios_clients`（推播抑制）。
+- `events` 訂閱的語意與 SSE 完全相同（先 subscribe、再 catch-up、`hello` 在最前、落後時送 `{"type":"resync"}`）；`client` 為 `"ios"` 或 `"android"` 時計入 `hub.phone_clients`（推播抑制）。
 - Bot 刪除標記會保留在 host 資料庫；增量同步與 `since = 0` 的全量同步都傳送它們。手機及桌面在版本更新或解碼重試時會保留快取並重設同步游標，必須收到刪除標記才能移除舊 Bot、對話與草稿；終端使用相同的事件串流。
 - 串流沒有額外的 keep-alive；存活由 WebSocket ping（§7.6）負責。
 

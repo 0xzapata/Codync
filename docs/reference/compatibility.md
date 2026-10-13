@@ -50,6 +50,7 @@ couldn't get the matching side yet.
 
 - **Additive changes need no floor change**: new fields (clients decode leniently; new
   Swift fields are optional), new methods, new enum values (kept as strings).
+  Example: from 2.16.0 the host accepts `android` as a pairing `platform` and as an events `client`; no floor change.
 - **Renaming, removing or changing the meaning** of anything an older client reads or sends:
   change it, set `MIN_APP` to this release (its iPhone part ships with it: the change
   touches `apps/ios/Kit/`, so `Submit iOS` includes it), add a row to the floor history, and re-record
