@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { BotDraft } from '@shared/models'
+import type { BotDraft } from '@core/models'
 import { Icon } from '../../components/Icon'
 import { ModalHeader } from '../../components/Overlay'
 import { font } from '../../lib/fonts'

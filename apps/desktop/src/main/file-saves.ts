@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { BrowserWindow, dialog, ipcMain } from 'electron'
-import type { SharedFile } from '../shared/models'
-import { saveName, validateSharedFile } from '../shared/files'
+import type { SharedFile } from '../../../shared/core/models.ts'
+import { saveName, validateSharedFile } from '../../../shared/core/files.ts'
 import { FileSink } from './file-sink'
 
 export function registerFileSaves() {

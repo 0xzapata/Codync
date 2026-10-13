@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { open, rename, rm, type FileHandle } from 'node:fs/promises'
-import type { SharedFile } from '../shared/models'
-import { FILE_CHUNK_SIZE, validateSharedFile } from '../shared/files.ts'
+import type { SharedFile } from '../../../shared/core/models.ts'
+import { FILE_CHUNK_SIZE, validateSharedFile } from '../../../shared/core/files.ts'
 
 /** Only verified complete bytes replace the destination; every failure removes the partial. */
 export class FileSink {

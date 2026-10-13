@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isGroup, type Bot } from '@shared/models'
+import { isGroup, type Bot } from '@core/models'
 import { BotAvatar, GroupAvatar } from '../../components/Avatar'
 import { IconButton, Spinner } from '../../components/Controls'
 import { Icon } from '../../components/Icon'

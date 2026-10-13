@@ -1,4 +1,4 @@
-import type { UsageProvider } from '@shared/models'
+import type { UsageProvider } from '@core/models'
 import { agentIconURL, AgentIcon } from '../../components/AgentIcon'
 import { CharacterAvatar, drawCharacter } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Backend } from '@shared/models'
+import type { Backend } from '@core/models'
 import { agentIconURL } from '../../components/AgentIcon'
 import { CardForm, CardSection, IconButton, Spinner } from '../../components/Controls'
 import { Icon } from '../../components/Icon'

@@ -1,5 +1,5 @@
-import { isChat, isGroup, type Entry } from '@shared/models'
-import type { BotStore } from '../../store/bot-store'
+import { isChat, isGroup, type Entry } from '@core/models'
+import type { BotStore } from '@core/bot-store'
 import { spokenText } from './voice'
 
 export interface OperatorTool {

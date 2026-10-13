@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Entry } from '@shared/models'
+import type { Entry } from '@core/models'
 import { Button, Spinner } from '../../components/Controls'
 import { Icon } from '../../components/Icon'
 import { font } from '../../lib/fonts'

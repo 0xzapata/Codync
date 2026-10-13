@@ -1,4 +1,4 @@
-import type { VersionMismatch } from '@shared/compat'
+import type { VersionMismatch } from '@core/compat'
 import { Button } from '../components/Controls'
 import { Icon } from '../components/Icon'
 import { font } from '../lib/fonts'

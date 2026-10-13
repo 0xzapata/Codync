@@ -1,4 +1,4 @@
-import type { BotStatus, UsageProvider } from './models'
+import type { BotStatus, UsageProvider } from '../../../shared/core/models.ts'
 
 // The notch island: a black shape at the top of the screen (in the notch on a
 // MacBook) that shows working bots and takes approvals. The chat window owns the stores and

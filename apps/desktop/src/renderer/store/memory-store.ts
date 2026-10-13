@@ -1,5 +1,5 @@
-import type { HostClient } from '../client/host-client'
-import { Observable } from '../lib/observable'
+import type { HostClient } from '@core/host-client'
+import { Observable } from '@core/observable'
 
 export interface MemoryFact {
   id: string

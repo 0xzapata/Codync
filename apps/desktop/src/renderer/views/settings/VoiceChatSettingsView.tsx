@@ -1,6 +1,6 @@
 import { onDeviceUnavailableReason } from '../call/voice'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { HostClient } from '../../client/host-client'
+import type { HostClient } from '@core/host-client'
 import { Button, CardForm, CardSection, ChoicePicker, IconButton, Spinner, ValueRow } from '../../components/Controls'
 import { Icon } from '../../components/Icon'
 import { ModalHeader } from '../../components/Overlay'

@@ -1,4 +1,4 @@
-import type { ScreenState } from './models'
+import type { ScreenState } from '../../../shared/core/models.ts'
 
 export interface ScreenAgentState {
   available: boolean

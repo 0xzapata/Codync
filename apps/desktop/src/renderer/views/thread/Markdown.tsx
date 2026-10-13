@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react'
-import { parseMarkdown, type Block } from './markdown-blocks.ts'
+import { parseMarkdown, type Block } from '@core/markdown-blocks'
 
 // The Mac's Markdown for messages: the blocks from `markdown-blocks.ts`, with inline styling like
 // `AttributedString(markdown:)`.

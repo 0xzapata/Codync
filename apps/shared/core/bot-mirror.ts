@@ -1,18 +1,19 @@
-import { checkVersions, isBelow, type VersionMismatch } from '@shared/compat'
-import {
-  type AccessRequest,
-  type Bot,
-  type CloudStatus,
-  type Computer,
-  type Entry,
-  type Hello,
-  type ScreenState,
-  type Usage,
-} from '@shared/models'
-import type { HostClient, HostRoute, HostTransport } from '../client/host-client'
-import { Observable } from '../lib/observable'
-import { ComposerDrafts } from '@shared/composer-drafts'
-import { canLoadHistory } from '@shared/mirror-window'
+import type { ClientEnv } from './client-env.ts'
+import { checkVersions, isBelow, type VersionMismatch } from './compat.ts'
+import type {
+  AccessRequest,
+  Bot,
+  CloudStatus,
+  Computer,
+  Entry,
+  Hello,
+  ScreenState,
+  Usage,
+} from './models.ts'
+import type { HostClient, HostRoute, HostTransport } from './host-client.ts'
+import { Observable } from './observable.ts'
+import { ComposerDrafts } from './composer-drafts.ts'
+import { canLoadHistory } from './mirror-window.ts'
 
 export type Connection =
   | { kind: 'unpaired' }
@@ -59,16 +60,19 @@ export class BotMirror extends Observable {
   protected saveTimer: ReturnType<typeof setTimeout> | null = null
   protected cacheStamp: string | null = null
 
-  constructor(
-    computer: Computer,
-    readonly isLoopback: boolean,
-    protected makeTransport: () => HostTransport,
-    protected appVersion = window.codync.appVersion,
-    readonly contextId = 'local',
-  ) {
+  readonly isLoopback: boolean
+  readonly contextId: string
+  protected makeTransport: () => HostTransport
+  protected env: ClientEnv
+
+  constructor(computer: Computer, isLoopback: boolean, makeTransport: () => HostTransport, env: ClientEnv, contextId = 'local') {
     super()
     this.computer = computer
-    this.composerDrafts = new ComposerDrafts(localStorage, `codync-drafts-v1-${JSON.stringify([contextId, computer.id])}`,
+    this.isLoopback = isLoopback
+    this.makeTransport = makeTransport
+    this.env = env
+    this.contextId = contextId
+    this.composerDrafts = new ComposerDrafts(env.storage, `codync-drafts-v1-${JSON.stringify([contextId, computer.id])}`,
       () => this.setError("Couldn't save the draft on this device. Your text is still here; keep this window open until you send or copy it."))
     this.loadCache()
   }
@@ -96,9 +100,9 @@ export class BotMirror extends Observable {
 
   get mismatch(): VersionMismatch | null {
     if (!this.hostVersion) return null
-    const found = checkVersions(this.appVersion, this.hostVersion.version, this.hostVersion.minApp)
+    const found = checkVersions(this.env.appVersion, this.hostVersion.version, this.hostVersion.minApp)
     if (found) return found
-    if (this.unreadable && isBelow(this.appVersion, this.hostVersion.version)) return { kind: 'updateApp', minimum: this.hostVersion.version }
+    if (this.unreadable && isBelow(this.env.appVersion, this.hostVersion.version)) return { kind: 'updateApp', minimum: this.hostVersion.version }
     return null
   }
 
@@ -213,7 +217,7 @@ export class BotMirror extends Observable {
 
   private loadCache() {
     try {
-      const raw = localStorage.getItem(this.cacheKey)
+      const raw = this.env.storage.getItem(this.cacheKey)
       if (!raw) return
       const cache = JSON.parse(raw) as { stamp?: string; hostId?: string; rev: number; bots: Bot[]; entries: Entry[] }
       this.cacheStamp = cache.stamp ?? ''
@@ -240,9 +244,9 @@ export class BotMirror extends Observable {
       kept.push(...list.filter((e) => !e.id.startsWith('local-')).slice(-200))
       kept.push(...list.filter((e) => e.id.startsWith('local-') && e.data.status === 'failed'))
     }
-    const cache = { stamp: `${this.appVersion}/${this.hello?.version ?? ''}`, hostId: this.hostId, rev: this.rev, bots: [...this.bots.values()], entries: kept }
+    const cache = { stamp: `${this.env.appVersion}/${this.hello?.version ?? ''}`, hostId: this.hostId, rev: this.rev, bots: [...this.bots.values()], entries: kept }
     try {
-      localStorage.setItem(this.cacheKey, JSON.stringify(cache))
+      this.env.storage.setItem(this.cacheKey, JSON.stringify(cache))
     } catch {}
   }
 }

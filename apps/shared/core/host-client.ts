@@ -1,25 +1,15 @@
-import type { CallError } from '@shared/ipc'
-import {
-  normalizeBot,
-  normalizeScreen,
-  type AccessRequest,
-  type Bot,
-  type CloudStatus,
-  type Entry,
-  type Hello,
-  type ScreenState,
-  type Usage,
-} from '@shared/models'
+import { normalizeBot, normalizeScreen } from './models.ts'
+import type { AccessRequest, Bot, CloudStatus, Entry, Hello, ScreenState, Usage } from './models.ts'
 
 /** How a client reaches a host API. Only loopback today: the computer's own host or an SSH tunnel. */
 export type HostRoute = 'loopback' | 'direct' | 'relay'
 
 export class HostError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly status: number
+
+  constructor(status: number, message: string) {
     super(message)
+    this.status = status
   }
 
   static unreachable() {
@@ -36,28 +26,6 @@ export interface HostTransport {
   call(method: string, body: unknown, timeoutMs: number): Promise<unknown>
   /** Each element is one event's JSON (what SSE puts after `data:`). */
   stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void): () => void
-}
-
-export class LoopbackTransport implements HostTransport {
-  constructor(
-    readonly baseURL: string,
-    private token: string,
-  ) {}
-
-  async call(method: string, body: unknown, timeoutMs: number) {
-    try {
-      return await window.codync.host.call(this.baseURL, this.token, method, body, timeoutMs)
-    } catch (e) {
-      const error = e as CallError
-      throw new HostError(error.status ?? 0, error.status === 401 ? "This device isn't allowed on that computer anymore." : error.message)
-    }
-  }
-
-  stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void) {
-    return window.codync.host.stream(`${this.baseURL}${path}`, this.token, onData, (error) =>
-      onEnd(error ? new HostError(error.status, error.message) : null),
-    )
-  }
 }
 
 export type HostEvent =
@@ -120,11 +88,15 @@ export function parseEvent(line: string): HostEvent | null {
 
 /** Typed host calls (host/src/api/); anything else goes through `call`. */
 export class HostClient {
+  readonly transport: HostTransport
+
+  constructor(transport: HostTransport) {
+    this.transport = transport
+  }
+
   readFile(entryId: string, fileId: string, offset: number): Promise<{ data: string; size: number }> {
     return this.call('readFile', { entryId, fileId, offset })
   }
-
-  constructor(readonly transport: HostTransport) {}
 
   call<T>(method: string, body: unknown = {}, timeoutMs = 20_000): Promise<T> {
     return this.transport.call(method, body, timeoutMs) as Promise<T>
@@ -132,8 +104,7 @@ export class HostClient {
 
   /** Catch-up since `since`, then live updates. */
   events(since: number, client: string, onEvent: (e: HostEvent) => void, onEnd: (error: HostError | null) => void) {
-    const query = new URLSearchParams({ since: String(since), client })
-    return this.transport.stream(`/events?${query}`, (line) => {
+    return this.transport.stream(`/events?since=${since}&client=${encodeURIComponent(client)}`, (line) => {
       const event = parseEvent(line)
       if (event) onEvent(event)
     }, onEnd)

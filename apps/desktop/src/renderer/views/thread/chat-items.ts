@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import { isChat, type Entry } from '@shared/models'
-import { groupExchanges, type BotExchange, type ChatSlot } from './bot-exchange'
+import { isChat, type Entry } from '@core/models'
+import { groupExchanges, type BotExchange, type ChatSlot } from '@core/bot-exchange'
 
 export type ChatItem =
   | { id: string; kind: 'separator'; date: number }

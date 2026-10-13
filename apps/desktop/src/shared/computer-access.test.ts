@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { computerAccessStep, shouldSyncScreenAgent } from './computer-access.ts'
-import type { ScreenState } from './models.ts'
+import type { ScreenState } from '../../../shared/core/models.ts'
 
 const screen: ScreenState = { enabled: true, connected: true, capture: false, input: false, platform: 'macos', displays: [], userControl: false, agentBot: null, computerUse: true, viewers: 0 }
 const agent = { available: true, needsApproval: false, registered: true }

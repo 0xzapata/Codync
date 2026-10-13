@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Entry, FileDiff, PermissionOption } from '@shared/models'
+import type { Entry, FileDiff, PermissionOption } from '@core/models'
 import { Disclosure, Spinner } from '../../components/Controls'
 import { Icon } from '../../components/Icon'
 import { font, px } from '../../lib/fonts'

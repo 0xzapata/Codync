@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { TraySummary } from '@shared/ipc'
-import { isGroup, isWorking, needsInput, folderName, type Bot, type UsageWindow } from '@shared/models'
+import { isGroup, isWorking, needsInput, folderName, type Bot, type UsageWindow } from '@core/models'
 import { drawCharacter, moodOf } from '../components/Avatar'
 import { useModels } from '../lib/observable'
 import { prefs, usePref } from '../lib/prefs'

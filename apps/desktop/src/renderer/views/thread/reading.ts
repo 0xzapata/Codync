@@ -1,5 +1,5 @@
 import { useEffect, useId } from 'react'
-import type { BotStore } from '../../store/bot-store'
+import type { BotStore } from '@core/bot-store'
 
 /** A scoped read receipt that follows the view's visibility (and the window's), not the selection. */
 export function useReading(store: BotStore, botId: string, thread: string | null) {

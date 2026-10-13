@@ -1,5 +1,5 @@
 import type { CallError } from '@shared/ipc'
-import { isChat, normalizeBot, type Bot, type BotDraft, type Entry, type GroupDraft } from '@shared/models'
+import { isChat, normalizeBot, type Bot, type BotDraft, type Entry, type GroupDraft } from '@core/models'
 import * as story from './story'
 
 // An in-memory codync-host for the website demo: the methods the renderer calls, with the

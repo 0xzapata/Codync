@@ -1,4 +1,4 @@
-import type { Usage } from '@shared/models'
+import type { Usage } from '@core/models'
 import { font } from '../../lib/fonts'
 import { prefs, usePref } from '../../lib/prefs'
 import { ProviderMascot } from '../usage/ProviderMascot'

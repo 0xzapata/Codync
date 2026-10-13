@@ -1,9 +1,9 @@
-import type { CloudStatus, ClaimSignature } from '@shared/models'
-import { Observable } from '../lib/observable'
+import type { CloudStatus, ClaimSignature } from '@core/models'
+import { Observable } from '@core/observable'
 import { pref } from '../lib/prefs'
 import { account } from './account'
 import type { AppModel } from './app-model'
-import type { BotStore } from './bot-store'
+import type { BotStore } from '@core/bot-store'
 
 // Wire types of the Codync cloud (`/v1`, cloud/src/api.ts); times are epoch milliseconds.
 

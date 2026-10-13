@@ -1,9 +1,10 @@
 import type { HostSnapshot } from '@shared/ipc'
-import type { AccessRequest, Bot, Computer } from '@shared/models'
-import { LoopbackTransport } from '../client/host-client'
-import { Observable } from '../lib/observable'
+import type { AccessRequest, Bot, Computer } from '@core/models'
+import { LoopbackTransport } from '../client/loopback-transport'
+import { Observable } from '@core/observable'
 import { account } from './account'
-import { BotStore } from './bot-store'
+import { BotStore } from '@core/bot-store'
+import { clientEnv } from './client-env'
 import { CloudModel } from './cloud'
 import { DeviceComputerOrder } from './computer-order'
 import { ComputerAccess } from './computer-access'
@@ -88,7 +89,7 @@ export class AppModel extends Observable {
       if (old && old.computerId !== local.computerId) this.detach(old.computerId)
       const cached = this.computers.find((c) => c.id === local.computerId)
       const computer: Computer = cached ?? { id: local.computerId, name: 'This computer', signKey: '', urls: [] }
-      const store = new BotStore(computer, true, () => new LoopbackTransport(local.baseURL, local.token))
+      const store = new BotStore(computer, true, () => new LoopbackTransport(local.baseURL, local.token), clientEnv)
       this.attach(computer, store)
       store.subscribe(() => {
         this.syncScreen(store)

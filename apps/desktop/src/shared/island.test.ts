@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { BotStatus } from './models.ts'
+import type { BotStatus } from '../../../shared/core/models.ts'
 import {
   focusOf, hitRect, hits, islandFrame, islandMode, islandRect, notchOf, othersOf, transitions,
   type IslandBot, type IslandNotice, type IslandPermission, type IslandSummary, type IslandTab,

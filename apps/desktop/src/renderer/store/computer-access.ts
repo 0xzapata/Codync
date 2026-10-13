@@ -1,6 +1,6 @@
 import { computerAccessStep, computerPermissionSettings, type ComputerPermission, type ScreenAgentState } from '@shared/computer-access'
-import { normalizeScreen, type ScreenState } from '@shared/models'
-import { Observable } from '../lib/observable'
+import { normalizeScreen, type ScreenState } from '../../../../shared/core/models.ts'
+import { Observable } from '../../../../shared/core/observable.ts'
 import type { AppModel } from './app-model'
 
 /** Read-only checks are safe on launch. Requests happen only after an explicit setup action. */

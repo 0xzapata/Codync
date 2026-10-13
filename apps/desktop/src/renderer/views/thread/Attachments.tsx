@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isImageName, type Attachment } from '@shared/models'
+import { isImageName, type Attachment } from '@core/models'
 import { Icon } from '../../components/Icon'
 import { ModalHeader, Sheet } from '../../components/Overlay'
 import { font } from '../../lib/fonts'

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { isImageName } from '@shared/models'
+import { isImageName } from '@core/models'
 import { Icon } from '../../components/Icon'
 import { font } from '../../lib/fonts'
-import type { OutgoingFile } from '../../store/bot-store'
+import type { OutgoingFile } from '@core/bot-store'
 import { attachmentSymbol } from './Attachments'
 
 /**

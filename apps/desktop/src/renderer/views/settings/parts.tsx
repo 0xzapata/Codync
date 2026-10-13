@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { usePresence } from '../../components/Overlay'
 import { font } from '../../lib/fonts'
-import type { BotStore } from '../../store/bot-store'
+import type { BotStore } from '@core/bot-store'
 import './settings.css'
 
 export const isMac = window.codync.platform === 'darwin'

@@ -1,4 +1,4 @@
-import type { SharedFile } from './models'
+import type { SharedFile } from './models.ts'
 
 export const FILE_CHUNK_SIZE = 384 * 1024
 export const FILE_LIMIT = 100 * 1024 * 1024

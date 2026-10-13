@@ -1,7 +1,7 @@
-import { computerSections, moveInOrder, orderedComputers } from '../lib/computer-roster'
+import { computerSections, moveInOrder, orderedComputers } from '@core/computer-roster'
 import { prefs, usePref } from '../lib/prefs'
 import { useModel } from '../lib/observable'
-import type { BotStore } from './bot-store'
+import type { BotStore } from '@core/bot-store'
 import type { AppModel, BotRef } from './app-model'
 
 /** Device-local section ordering and folding, matching the iPhone roster. */

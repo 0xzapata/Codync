@@ -12,7 +12,7 @@ export default defineConfig({
   main: {},
   preload: {},
   renderer: {
-    resolve: { alias: { '@shared': resolve('src/shared') } },
+    resolve: { alias: { '@shared': resolve('src/shared'), '@core': resolve('../shared/core') } },
     plugins: [react()],
   },
 })

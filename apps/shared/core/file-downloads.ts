@@ -1,6 +1,7 @@
-import type { SharedFile } from '@shared/models'
-import { decodeFileChunk, validateSharedFile } from '../../shared/files.ts'
-import type { HostClient } from '../client/host-client'
+import type { FileSink } from './client-env.ts'
+import { decodeFileChunk, validateSharedFile } from './files.ts'
+import type { HostClient } from './host-client.ts'
+import type { SharedFile } from './models.ts'
 
 export type DownloadState = { kind: 'downloading'; received: number } | { kind: 'saved' } | { kind: 'failed'; message: string }
 interface Job { cancelled: boolean; handle: string | null }
@@ -10,8 +11,9 @@ export class FileDownloads {
   readonly states = new Map<string, DownloadState>()
   private jobs = new Map<string, Job>()
   private retired = false
+  private sink: FileSink
   private changed: () => void
-  constructor(changed: () => void) { this.changed = changed }
+  constructor(sink: FileSink, changed: () => void) { this.sink = sink; this.changed = changed }
 
   cancel(id: string) {
     const job = this.jobs.get(id)
@@ -19,7 +21,7 @@ export class FileDownloads {
     job.cancelled = true
     this.jobs.delete(id)
     this.states.delete(id)
-    if (job.handle) void window.codync.files.cancel(job.handle).catch(console.error)
+    if (job.handle) void this.sink.cancel(job.handle).catch(console.error)
     this.changed()
   }
 
@@ -35,7 +37,7 @@ export class FileDownloads {
     try {
       validateSharedFile(file)
       if (!client) throw new Error('Connect to this computer to download the file')
-      job.handle = await window.codync.files.begin(file)
+      job.handle = await this.sink.begin(file)
       if (!job.handle || !alive()) return
       let offset = 0
       // The empty file still performs an authenticated read and verifies its digest.
@@ -43,19 +45,19 @@ export class FileDownloads {
         const chunk = await client.readFile(entryId, file.id, offset)
         if (!alive()) return
         const bytes = decodeFileChunk(chunk, file.size, offset)
-        if (bytes.length) await window.codync.files.write(job.handle, offset, bytes)
+        if (bytes.length) await this.sink.write(job.handle, offset, bytes)
         if (!alive()) return
         offset += bytes.length
         this.states.set(file.id, { kind: 'downloading', received: offset })
         this.changed()
       } while (offset < file.size)
       if (!alive()) return
-      await window.codync.files.finish(job.handle)
+      await this.sink.finish(job.handle)
       if (alive()) this.states.set(file.id, { kind: 'saved' })
     } catch (error) {
       if (alive()) this.states.set(file.id, { kind: 'failed', message: error instanceof Error ? error.message : String(error) })
     } finally {
-      if (job.handle) await window.codync.files.cancel(job.handle).catch(console.error)
+      if (job.handle) await this.sink.cancel(job.handle).catch(console.error)
       if (this.jobs.get(file.id) === job) {
         this.jobs.delete(file.id)
         if (this.states.get(file.id)?.kind === 'downloading') this.states.delete(file.id)

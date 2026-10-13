@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
-import type { Computer } from '@shared/models'
+import type { Computer } from '@core/models'
 import type { SSHState } from '@shared/ssh'
-import { LoopbackTransport } from '../../client/host-client'
-import { Observable, useModel } from '../../lib/observable'
+import { LoopbackTransport } from '../../client/loopback-transport'
+import { Observable } from '@core/observable'
+import { useModel } from '../../lib/observable'
 import type { AppModel } from '../../store/app-model'
-import { BotStore } from '../../store/bot-store'
+import { clientEnv } from '../../store/client-env'
+import { BotStore } from '@core/bot-store'
 
 /** The main process's SSH computers, mirrored for views. */
 class SSHModel extends Observable {
@@ -55,7 +57,7 @@ export function useSSHAttachments(app: AppModel) {
         if (attached.get(id) === key) continue
         const cached = app.computers.find((c) => c.id === id)
         const computer: Computer = { ...a.computer, urls: [], color: cached?.color ?? null, device: cached?.device ?? null }
-        app.attach(computer, new BotStore(computer, true, () => new LoopbackTransport(a.baseURL, a.token)))
+        app.attach(computer, new BotStore(computer, true, () => new LoopbackTransport(a.baseURL, a.token), clientEnv))
         attached.set(id, key)
       }
       for (const id of [...attached.keys()]) {

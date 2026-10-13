@@ -1,4 +1,4 @@
-import type { Bot, EntryData, Usage } from '@shared/models'
+import type { Bot, EntryData, Usage } from '@core/models'
 
 // The website demo's story: four bots on a small `pace` project (an isoWeek / weeklyTotals bug),
 // the "Ship room" group, a thread and a pending approval. Same story as web/public/screens.

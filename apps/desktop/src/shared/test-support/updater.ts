@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import * as compat from '../compat.ts'
+import * as compat from '../../../../shared/core/compat.ts'
 import type { UpdateState } from '../ipc.ts'
 import { loadMainModule, settle } from './main-module.ts'
 
@@ -63,7 +63,7 @@ export function updaterFixture(options: { packaged?: boolean; main?: boolean; pr
     'node:events': { EventEmitter },
     electron: { app, ipcMain: ipc, BrowserWindow: { getFocusedWindow: () => behavior.focused }, powerMonitor: { getSystemIdleTime: () => behavior.idleSeconds } },
     'electron-updater': { autoUpdater: updater },
-    '../shared/compat': compat,
+    '../../../shared/core/compat.ts': compat,
     './account': { isMainEnvironment: () => options.main ?? true },
     './host-controller': { prefs: { get: (key: string) => preferences.get(key), set: (key: string, value: unknown) => preferences.set(key, value) } },
   }, {

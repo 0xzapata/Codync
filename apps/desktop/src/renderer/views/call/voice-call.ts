@@ -1,5 +1,5 @@
-import { isGroup, needsInput } from '@shared/models'
-import type { BotStore } from '../../store/bot-store'
+import { isGroup, needsInput } from '@core/models'
+import type { BotStore } from '@core/bot-store'
 
 /**
  * While a call's audio is active, speaks each new final reply in the bot's main chat and

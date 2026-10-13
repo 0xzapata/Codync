@@ -1,11 +1,11 @@
 import { memo } from 'react'
-import { folderName, isGroup, isWorking, needsInput, type Bot } from '@shared/models'
+import { folderName, isGroup, isWorking, needsInput, type Bot } from '@core/models'
 import { AvatarWithStatus } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { ThinkingOrb } from '../components/ThinkingOrb'
 import { font } from '../lib/fonts'
-import { messagePreview } from '../lib/message-preview'
-import type { BotStore } from '../store/bot-store'
+import { messagePreview } from '@core/message-preview'
+import type { BotStore } from '@core/bot-store'
 
 /** A roster row: avatar with status, name, and the live activity or last message (Grok Bot's desktop sidebar). */
 export const BotRow = memo(function BotRow({ bot, store, compact, usingComputer, members }: { bot: Bot; store: BotStore; compact: boolean; usingComputer: boolean; members: Bot[] }) {

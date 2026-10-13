@@ -2,7 +2,7 @@ import {
   FINISHED_MS, focusOf, isActive, islandFrame, islandMode, islandRect, othersOf, transitions,
   type IslandBot, type IslandNotice, type IslandPermission, type IslandScreen, type IslandSummary, type IslandTab,
 } from '@shared/island'
-import { Observable } from '../../lib/observable'
+import { Observable } from '@core/observable'
 
 /** The bare notch peeks at once and opens after a rest; the compact island opens sooner. */
 const OPEN_FROM_PEEK_MS = 650

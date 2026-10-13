@@ -1,4 +1,4 @@
-import type { UsageProvider, UsageWindow } from '@shared/models'
+import type { UsageProvider, UsageWindow } from '@core/models'
 import { prefs, usePref } from '../../lib/prefs'
 import { UsageBar } from '../settings/UsageLimits'
 import { mascotDataURL } from '../usage/ProviderMascot'

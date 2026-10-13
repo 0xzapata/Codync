@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { folderName, isGroup, isWorking, type Bot } from '@shared/models'
+import { folderName, isGroup, isWorking, type Bot } from '@core/models'
 import { AgentIcon } from '../../components/AgentIcon'
 import { BotAvatar } from '../../components/Avatar'
 import { CardSection, IconButton } from '../../components/Controls'
