@@ -1,4 +1,4 @@
-import type { UsageProvider, UsageWindow } from '@shared/models'
+import type { UsageProvider, UsageWindow } from '@core/models'
 import { isDark } from '../../lib/theme'
 
 /** Claude keeps its orange; everyone else is ink, like the rest of the app. */

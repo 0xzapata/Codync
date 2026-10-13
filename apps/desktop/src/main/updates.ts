@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron'
 import electronUpdater, { type UpdateInfo } from 'electron-updater'
-import { isBelow, parseVersion } from '../shared/compat'
+import { isBelow, parseVersion } from '../../../shared/core/compat.ts'
 import type { UpdateState } from '../shared/ipc'
 import { isMainEnvironment } from './account'
 import { prefs, type HostController } from './host-controller'

@@ -1,4 +1,4 @@
-import type { Computer } from '@shared/models'
+import type { Computer } from '@core/models'
 import { sshSummary, sshStatusDetail } from '@shared/ssh-startup'
 import { DropdownMenu } from '../components/Controls'
 import { Icon } from '../components/Icon'
@@ -6,7 +6,7 @@ import type { MenuItem } from '../components/Overlay'
 import { font } from '../lib/fonts'
 import { useApp } from '../store/context'
 import { useSSH } from './settings/ssh-model'
-import type { Connection } from '../store/bot-store'
+import type { Connection } from '@core/bot-store'
 
 /** An empty exclusion list means all computers, including newly paired ones. */
 export function computerSelection(all: string[], hidden: string) {

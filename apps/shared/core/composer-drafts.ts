@@ -1,14 +1,16 @@
+import type { KeyValueStore } from './client-env.ts'
+
 /** Text belongs to a destination, independent of a mounted editor or transcript cache. */
 export class ComposerDrafts {
   private values = new Map<string, string>()
   private listeners = new Set<() => void>()
   private retired = false
 
-  private storage: Pick<Storage, 'getItem' | 'setItem'>
+  private storage: KeyValueStore
   private key: string
   private onSaveError?: () => void
 
-  constructor(storage: Pick<Storage, 'getItem' | 'setItem'>, key: string, onSaveError?: () => void) {
+  constructor(storage: KeyValueStore, key: string, onSaveError?: () => void) {
     this.storage = storage
     this.key = key
     this.onSaveError = onSaveError

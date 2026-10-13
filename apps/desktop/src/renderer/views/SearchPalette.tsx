@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { isGroup, type Bot } from '@shared/models'
+import { isGroup, type Bot } from '@core/models'
 import { AvatarWithStatus } from '../components/Avatar'
 import { Icon } from '../components/Icon'
 import { Sheet } from '../components/Overlay'

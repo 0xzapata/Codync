@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { botConversation, botExchange, buildBotConversation, groupExchanges, groupSummary, isOutgoing, peerOf, verbOf } from './bot-exchange.ts'
-import type { Entry, EntryData } from '../../../shared/models.ts'
+import type { Entry, EntryData } from './models.ts'
 
 interface Extra {
   intent?: string

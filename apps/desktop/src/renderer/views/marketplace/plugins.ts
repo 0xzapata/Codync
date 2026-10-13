@@ -1,5 +1,6 @@
-import { Observable, useModel } from '../../lib/observable'
-import type { BotStore } from '../../store/bot-store'
+import { Observable } from '@core/observable'
+import { useModel } from '../../lib/observable'
+import type { BotStore } from '@core/bot-store'
 import { market, needsSignIn, sleep, type InstalledConnector, type InstalledSkill, type MarketConnector } from './market-models'
 
 /** What's installed on one computer, for the Marketplace and bot settings (kit BotStore's plugin state). */

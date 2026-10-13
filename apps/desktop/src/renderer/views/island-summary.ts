@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import type { IslandBot, IslandPermission, IslandSummary } from '@shared/island'
-import { folderName, isGroup, isWorking, type Bot, type Entry } from '@shared/models'
+import { folderName, isGroup, isWorking, type Bot, type Entry } from '@core/models'
 import { useModels } from '../lib/observable'
 import { refKey, type AppModel, type RosterItem } from '../store/app-model'
-import type { BotStore } from '../store/bot-store'
+import type { BotStore } from '@core/bot-store'
 import { botDetail } from './tray-summary'
 import { optionLabel, permissionHeadline, sortedOptions } from './thread/PermissionCard'
 

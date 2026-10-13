@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import type { CloudStatus, PairingInfo } from '@shared/models'
+import type { CloudStatus, PairingInfo } from '@core/models'
 import { IconButton, Spinner } from '../components/Controls'
 import { font } from '../lib/fonts'
-import { LoopbackTransport } from '../client/host-client'
+import { LoopbackTransport } from '../client/loopback-transport'
 import { useApp } from '../store/context'
 
 /** A one-time pairing QR (v3) from this computer: its keys, a code, and how to reach it. */

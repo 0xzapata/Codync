@@ -1,4 +1,4 @@
-import type { HostClient } from '../../client/host-client'
+import type { HostClient } from '@core/host-client'
 import { pref, type Pref } from '../../lib/prefs'
 
 // Realtime voice on the user's own provider keys (host/src/voice.rs, kit Voice.swift +

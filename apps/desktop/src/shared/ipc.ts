@@ -1,4 +1,4 @@
-import type { SharedFile } from './models'
+import type { SharedFile } from '../../../shared/core/models.ts'
 import type { SSHBridge } from './ssh'
 import type { ScreenAgentState } from './computer-access'
 import type { IslandRect, IslandScreen, IslandSummary } from './island'

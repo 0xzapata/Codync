@@ -1,4 +1,4 @@
-import type { Entry, SharedFile } from '@shared/models'
+import type { Entry, SharedFile } from '@core/models'
 import { useStore } from '../../store/context'
 import { Icon } from '../../components/Icon'
 import { IconButtonBase } from '../../components/Overlay'

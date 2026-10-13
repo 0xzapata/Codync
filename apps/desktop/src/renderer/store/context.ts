@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import { useModel } from '../lib/observable'
 import type { AppModel } from './app-model'
-import type { BotStore } from './bot-store'
+import type { BotStore } from '@core/bot-store'
 
 export const AppContext = createContext<AppModel | null>(null)
 

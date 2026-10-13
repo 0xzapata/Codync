@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import type { Bot } from '@shared/models'
+import type { Bot } from '@core/models'
 import { BotAvatar } from '../../components/Avatar'
 import { Switch } from '../../components/Controls'
 import { Icon } from '../../components/Icon'

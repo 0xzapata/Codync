@@ -10,11 +10,11 @@ import {
   type Hello,
   type ScreenState,
   type Usage,
-} from '@shared/models'
-import { FileDownloads } from './file-downloads'
-import { BotSync, sleep } from './bot-sync'
+} from './models.ts'
+import { FileDownloads } from './file-downloads.ts'
+import { BotSync, sleep } from './bot-sync.ts'
 
-export { builtInBackendName, type Connection } from './bot-mirror'
+export { builtInBackendName, type Connection } from './bot-mirror.ts'
 
 /** A file picked in the composer, sent with the next message. */
 export interface OutgoingFile {
@@ -33,7 +33,7 @@ export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅']
  * `rev`, then live). Port of kit's `BotStore`.
  */
 export class BotStore extends BotSync {
-  readonly fileDownloads = new FileDownloads(() => this.changed())
+  readonly fileDownloads = new FileDownloads(this.env.files, () => this.changed())
 
   override retire() { this.fileDownloads.retire(); super.retire() }
 

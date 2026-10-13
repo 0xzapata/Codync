@@ -1,4 +1,4 @@
-import { isWorking } from '@shared/models'
+import { isWorking } from '@core/models'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { BotAvatar } from '../../components/Avatar'
 import { Icon } from '../../components/Icon'

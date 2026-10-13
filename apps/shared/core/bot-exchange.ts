@@ -1,4 +1,4 @@
-import { isChat, type Entry, type BotMessage } from '../../../shared/models.ts'
+import { isChat, type Entry, type BotMessage } from './models.ts'
 
 /** How a bot-to-bot message ended: still going, delivered, or it didn't complete. */
 export type BotOutcome = { kind: 'pending' } | { kind: 'done' } | { kind: 'failed'; detail: string }

@@ -1,4 +1,5 @@
-import { Observable, useModel } from '../lib/observable'
+import { Observable } from '../../../../shared/core/observable.ts'
+import { useModel } from '../lib/observable'
 
 export type SignInProvider = 'apple' | 'google'
 

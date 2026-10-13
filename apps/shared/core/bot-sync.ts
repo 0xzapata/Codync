@@ -1,7 +1,7 @@
-import { isChat, type AccessRequest, type CloudStatus, type Entry } from '@shared/models'
-import { isOutsideLoadedWindow, snapshotFloors } from '@shared/mirror-window'
-import { HostClient, HostError, type HostEvent } from '../client/host-client'
-import { BotMirror, type Connection } from './bot-mirror'
+import { isChat, type AccessRequest, type CloudStatus, type Entry } from './models.ts'
+import { isOutsideLoadedWindow, snapshotFloors } from './mirror-window.ts'
+import { HostClient, HostError, type HostEvent } from './host-client.ts'
+import { BotMirror, type Connection } from './bot-mirror.ts'
 
 const DROP_GRACE = 5000
 const INITIAL_GRACE = 1000
@@ -174,7 +174,7 @@ export class BotSync extends BotMirror {
   }
 
   private noteHostVersion(next: { version: string; minApp?: string | null }) {
-    const cached = this.cacheStamp !== null && this.cacheStamp !== `${this.appVersion}/${next.version}`
+    const cached = this.cacheStamp !== null && this.cacheStamp !== `${this.env.appVersion}/${next.version}`
     if (cached || (this.hostVersion && this.hostVersion.version !== next.version)) {
       // A different host version or app build: data may carry new fields, so fetch it all again.
       this.refetchAll()

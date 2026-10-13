@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 import { useSlide } from '../lib/slide'
-import type { BotStore } from '../store/bot-store'
+import type { BotStore } from '@core/bot-store'
 import { ComputerBadge } from './ComputerBadge'
 import './computer-roster.css'
 

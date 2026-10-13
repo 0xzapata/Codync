@@ -1,6 +1,6 @@
-import { Observable } from '../lib/observable'
+import { Observable } from '../../../../shared/core/observable.ts'
 import { pref, prefs, type Pref } from '../lib/prefs'
-import { moveInOrder } from '../lib/computer-roster'
+import { moveInOrder } from '../../../../shared/core/computer-roster.ts'
 import { account } from './account'
 
 /** This device's order, kept separately for each account and cloud environment. */

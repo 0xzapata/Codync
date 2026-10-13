@@ -16,7 +16,7 @@ export default defineConfig({
   publicDir: resolve('src/renderer/public'),
   // Absolute, so assets resolve however the host serves the page (folder URL or index.html).
   base: '/demo/desktop/',
-  resolve: { alias: { '@shared': resolve('src/shared') } },
+  resolve: { alias: { '@shared': resolve('src/shared'), '@core': resolve('../shared/core') } },
   plugins: [react(), alwaysDark],
   build: { outDir: resolve('../../web/public/demo/desktop'), emptyOutDir: true, chunkSizeWarningLimit: 1500 },
 })

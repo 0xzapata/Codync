@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { Bot, BotDraft } from '@shared/models'
+import type { Bot, BotDraft } from '@core/models'
 import { AVATAR_COLORS, AVATAR_SHAPES } from '../../lib/theme'
-import type { BotStore } from '../../store/bot-store'
+import type { BotStore } from '@core/bot-store'
 
 /** An installed connector (host `connectors`). */
 export interface InstalledConnector {

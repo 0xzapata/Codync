@@ -1,4 +1,4 @@
-import type { HostClient } from '../../client/host-client'
+import type { HostClient } from '@core/host-client'
 
 // Marketplace wire types (host/src/market/): connectors are MCP servers,
 // skills are instruction folders; agents come from `Hello.backends`. (kit Market.swift)

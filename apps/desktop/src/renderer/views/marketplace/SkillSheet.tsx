@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isBelow } from '@shared/compat'
+import { isBelow } from '@core/compat'
 import { CardForm, CardSection, IconButton, Spinner } from '../../components/Controls'
 import { Icon } from '../../components/Icon'
 import { ModalHeader } from '../../components/Overlay'

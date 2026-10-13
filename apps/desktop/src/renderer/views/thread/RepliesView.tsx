@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { isWorkingIn } from '@shared/models'
+import { isWorkingIn } from '@core/models'
 import { IconButton } from '../../components/Controls'
 import { Sheet } from '../../components/Overlay'
 import { font } from '../../lib/fonts'

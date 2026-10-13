@@ -1,4 +1,4 @@
-import type { Computer } from '@shared/models'
+import type { Computer } from '@core/models'
 import { Icon } from '../components/Icon'
 import { avatarColor } from '../lib/theme'
 import linux from '../assets/computer-linux.svg'

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
-import { isGroup, isWorking, needsInput, type Bot } from '@shared/models'
+import { isGroup, isWorking, needsInput, type Bot } from '@core/models'
 import { avatarColor, palette, useDark, useReduceMotion } from '../lib/theme'
 import { Icon } from './Icon'
 
