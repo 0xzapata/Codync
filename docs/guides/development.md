@@ -68,6 +68,18 @@ xcrun devicectl device process launch --terminate-existing --device <device-id> 
 
 Unlock the phone when required. Build, install, launch, and visual inspection are separate checks; report which actually completed.
 
+## Android app
+
+The app is an Expo project in `apps/android/`. Install JDK 17, the Android SDK (platform 36, build-tools 36, NDK 27) and set `ANDROID_HOME`. `app.config.ts` reads `CODYNC_ENV` (`dev` by default, or `main`), the cloud settings from `apps/shared/Config/<env>.plist` and the version from `MARKETING_VERSION` in `apps/project.yml`. The first import from `apps/shared/core/` (alias `@core/*`) arrives with slice codync-j9c.2.
+
+```sh
+cd apps/android && npm ci && npm run typecheck && npm test
+npm run android:dev        # builds and installs on a USB phone or an emulator
+npm run prebuild && cd android && ./gradlew assembleDebug   # APK without a device
+```
+
+`android/` is generated build output and stays out of git. Codync Dev (`com.pokai.codync.android.dev`) and Codync (`com.pokai.codync.android`) install side by side. `npm run android:main` builds the release variant.
+
 ## Component checks
 
 | Component | Commands | Requirements |
@@ -76,6 +88,7 @@ Unlock the phone when required. Build, install, launch, and visual inspection ar
 | Host checks | `cd host && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | Local agent credentials are unnecessary for unit tests |
 | iOS Kit | `cd apps/ios/Kit && xcodebuild test -scheme CodyncKit-Package -destination 'platform=iOS Simulator,id=<sim-id>'` | Swift 6 / Xcode; iOS-only package |
 | Desktop | `cd apps/desktop && npm ci && npm run typecheck && npm test` | Node and npm; CI uses Node 24 |
+| Android | `cd apps/android && npm ci && npm run typecheck && npm test` | Node 24 (runs `.ts` tests by type stripping) |
 | Cloud | `cd cloud && npm ci && npm test && npm run typecheck` | Node and npm; CI uses Node 24 |
 | Cloud integration | `cd cloud && env -u CODYNC_CLOUD npm run e2e` | Built host; see [Cloudflare testing](cloudflare-testing.md) |
 | APNs relay | `cd relay && npm ci && npm test && npm run typecheck` | Separate package from `cloud/` |
