@@ -564,9 +564,9 @@ impl Channel {
         }
         let b = &v["b"];
         let name = b["name"].as_str().map(str::trim).filter(|n| !n.is_empty() && n.chars().count() <= 100);
-        let platform = b["platform"].as_str().filter(|p| matches!(*p, "ios" | "macos"));
+        let platform = b["platform"].as_str().filter(|p| matches!(*p, "ios" | "android" | "macos"));
         let (Some(name), Some(platform)) = (name, platform) else {
-            self.send(err(id, 400, "`name` and `platform` (ios or macos) are required")).await;
+            self.send(err(id, 400, "`name` and `platform` (ios, android or macos) are required")).await;
             return protocol;
         };
         if !self.hub.pairing.locked().attempt(source) {
@@ -734,6 +734,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn pairing_accepts_android_and_rejects_unknown_platforms() {
+        let hub = temp_hub();
+        let key = SigningKey::from_bytes(&crypto::random());
+        let code = hub.pairing.locked().issue().code;
+        let mut p = Phone::direct(&hub, key.clone());
+        p.hello(&hub, true).await;
+        p.send(json!({"id": 1, "m": "pair", "b": {"code": code, "name": "Pixel", "platform": "android"}})).await;
+        assert!(p.recv().await.unwrap()["ok"].is_object());
+        assert_eq!(p.recv().await.unwrap_err().0, close::PAIRED);
+        let d = hub.store.device(&crypto::b64(key.verifying_key().as_bytes())).unwrap();
+        assert_eq!((d.platform.as_str(), d.name.as_str()), ("android", "Pixel"));
+
+        let code = hub.pairing.locked().issue().code;
+        let mut p = Phone::direct(&hub, SigningKey::from_bytes(&crypto::random()));
+        p.hello(&hub, true).await;
+        p.send(json!({"id": 1, "m": "pair", "b": {"code": code, "name": "PC", "platform": "windows"}})).await;
+        assert_eq!(p.recv().await.unwrap()["err"]["status"], 400);
+        assert!(hub.pairing.locked().open(), "the code survives a rejected platform");
+    }
+
+    #[tokio::test]
+    async fn android_events_subscription_holds_pushes() {
+        let hub = temp_hub();
+        let key = paired_phone(&hub).await;
+        let mut p = Phone::direct(&hub, key);
+        p.hello(&hub, false).await;
+        assert!(!hub.phone_connected());
+        p.send(json!({"id": 3, "sub": "events", "b": {"since": hub.store.current_rev(), "client": "android"}})).await;
+        assert_eq!(p.recv().await.unwrap()["ev"]["type"], "hello");
+        assert!(hub.phone_connected());
+        drop(p);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!hub.phone_connected(), "the events subscription ended with the channel");
+    }
+
+    #[tokio::test]
     async fn pairing_then_normal_connection() {
         let hub = temp_hub();
         let key = paired_phone(&hub).await;
@@ -822,7 +858,7 @@ mod tests {
         p.send(json!({"id": 3, "sub": "events", "b": {"since": hub.store.current_rev(), "client": "ios"}})).await;
         let hello = p.recv().await.unwrap();
         assert_eq!((hello["id"].as_u64(), hello["ev"]["type"].as_str()), (Some(3), Some("hello")));
-        assert!(hub.ios_connected());
+        assert!(hub.phone_connected());
 
         assert!(hub.revoke_device(&dk).unwrap());
         let (code, reject) = p.recv().await.unwrap_err();
@@ -831,7 +867,7 @@ mod tests {
         assert!(hub.store.push_tickets().is_empty());
         assert_eq!(hub.store.activity_tickets("b1").len(), 0);
         tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(!hub.ios_connected(), "the events subscription ended with the channel");
+        assert!(!hub.phone_connected(), "the events subscription ended with the channel");
         assert!(hub.connected.locked().is_empty());
     }
 

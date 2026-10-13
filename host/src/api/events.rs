@@ -28,19 +28,38 @@ pub fn term_events(hub: &Hub, id: &str) -> Option<impl Stream<Item = Value> + Se
     Some(stream::iter(head).chain(live))
 }
 
-/// Counts a connected iOS client (pushes are held while one is connected) for as long as its stream lives.
-struct IosClientGuard(Arc<Hub>);
+/// A client kind that counts as a phone: while one is subscribed, alerts stay on the phone instead of push.
+#[derive(Debug, Clone, Copy)]
+enum PhoneClient {
+    Ios,
+    Android,
+}
 
-impl IosClientGuard {
-    fn new(hub: Arc<Hub>) -> Self {
-        hub.ios_clients.fetch_add(1, Ordering::Relaxed);
+impl PhoneClient {
+    /// Reads the `client` string of an events subscription; other kinds (desktop, terminal) are not phones.
+    fn parse(client: Option<&str>) -> Option<Self> {
+        match client? {
+            "ios" => Some(Self::Ios),
+            "android" => Some(Self::Android),
+            _ => None,
+        }
+    }
+}
+
+/// Counts a connected phone (pushes are held while one is connected) for as long as its stream lives.
+struct PhoneClientGuard(Arc<Hub>);
+
+impl PhoneClientGuard {
+    fn new(hub: Arc<Hub>, kind: PhoneClient) -> Self {
+        hub.phone_clients.fetch_add(1, Ordering::Relaxed);
+        tracing::debug!(client = ?kind, "phone subscribed");
         Self(hub)
     }
 }
 
-impl Drop for IosClientGuard {
+impl Drop for PhoneClientGuard {
     fn drop(&mut self) {
-        self.0.ios_clients.fetch_sub(1, Ordering::Relaxed);
+        self.0.phone_clients.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
@@ -78,7 +97,7 @@ pub fn events_stream(
     catch_up.insert(0, hello);
 
     let local = matches!(caller, Caller::Local);
-    let guard = Arc::new((client == Some("ios")).then(|| IosClientGuard::new(hub.clone())));
+    let guard = Arc::new(PhoneClient::parse(client).map(|kind| PhoneClientGuard::new(hub.clone(), kind)));
     let tail = live.filter_map(move |msg| {
         let _keep = guard.clone();
         async move {
