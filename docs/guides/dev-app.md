@@ -13,6 +13,7 @@ Desktop development and builds on macOS generate SF Symbols automatically, inclu
 | Xcode iPhone scheme | `iOS` | `iOS Dev` |
 | Xcode Screen helper scheme | `Screen` | `Screen Dev` |
 | Desktop packaging | `npm run dist:<platform>:main` | `npm run dist:<platform>:dev` |
+| Android app (`apps/android/`) | `npm run android:main` | `npm run android:dev` |
 | Foreground host | `CODYNC_ENV=main cargo run -- serve` | `cargo run -- serve` |
 
 `<platform>` is `mac`, `linux`, or `win`. Desktop `npm run dev` uses the development identity. An unpackaged run needs a matching development host binary (`host/target/debug/codync-host`, or `CODYNC_HOST_BIN`). On Linux, install a development host as `~/.local/bin/codync-dev-host`; the production binary remains `codync-host`.
@@ -27,10 +28,11 @@ Xcode configurations separate environment from optimization: `Debug` and `Releas
 | iOS bundle | `com.pokai.Codync.ios` | `com.pokai.Codync.ios.dev` |
 | iOS App Group | `group.com.pokai.Codync` | `group.com.pokai.Codync.dev` |
 | iOS Keychain group (team prefix omitted) | `com.pokai.Codync` | `com.pokai.Codync.dev` |
+| Android package | `com.pokai.codync.android` | `com.pokai.codync.android.dev` |
 | Desktop bundle | `com.pokai.Codync` | `com.pokai.Codync.dev` |
 | Linux package / Windows package cache | `codync-desktop` | `codync-desktop-dev` |
 | Desktop account callback | `com.pokai.Codync://callback` | `com.pokai.Codync.dev://callback` |
-| Pairing and widget links | `codync://` | `codync-dev://` |
+| Pairing and widget links (iOS, Android) | `codync://` | `codync-dev://` |
 | Host default port | `19222` | `19223` |
 | Host data | `~/.codync` | `~/.codync-dev` |
 | macOS host launch agent | `com.pokai.codync.host` | `com.pokai.codync.dev.host` |

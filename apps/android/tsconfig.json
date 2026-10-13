@@ -1,0 +1,13 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "types": ["node"],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "allowImportingTsExtensions": true,
+    "paths": { "@core/*": ["../shared/core/*"] }
+  },
+  "include": ["src", "app-environment.ts", "app.config.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
+}
