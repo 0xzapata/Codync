@@ -7,7 +7,7 @@ import { Backoff } from './backoff.ts'
 import { directChannelUrl, isCloudUrl, isDirectUrl, relayDeviceRequest, streamRequest } from './channel-url.ts'
 import { ChannelLink, TIMING, type LinkEnd, type LinkRoute, type Timing } from './channel-link.ts'
 import type { ChannelSocket, SocketFactory } from './channel-socket.ts'
-import { stopError, STOP_MESSAGES, UNREACHABLE, type ChannelState, type Outcome } from './channel-state.ts'
+import { connectionForState, stopError, STOP_MESSAGES, UNREACHABLE, type ChannelState, type Outcome } from './channel-state.ts'
 import type { DeviceIdentity } from './device-identity.ts'
 import { HostError, type HostTransport } from './host-client.ts'
 import type { Computer } from './models.ts'
@@ -45,6 +45,7 @@ export class ChannelTransport implements HostTransport {
   state: ChannelState = { kind: 'connecting' }
   onStateChange: ((state: ChannelState) => void) | null = null
   onComputerChanged: ((computer: Computer) => void) | null = null
+  onLinkChange: (() => void) | null = null
 
   private readonly o: Required<Pick<ChannelTransportOptions, 'identity' | 'socketFactory' | 'now'>> & ChannelTransportOptions
   private readonly timing: Timing
@@ -145,6 +146,11 @@ export class ChannelTransport implements HostTransport {
 
   // MARK: state
 
+  /** What a store shows for this link; BotSync reads it instead of guessing from failed calls. */
+  linkState() {
+    return connectionForState(this.state)
+  }
+
   private setState(next: ChannelState) {
     if (JSON.stringify(next) === JSON.stringify(this.state)) return
     this.state = next
@@ -160,6 +166,7 @@ export class ChannelTransport implements HostTransport {
         break
     }
     this.onStateChange?.(next)
+    this.onLinkChange?.()
     for (const check of [...this.watchers]) check()
   }
 

@@ -1,6 +1,6 @@
 import { isChat, type AccessRequest, type CloudStatus, type Entry } from './models.ts'
 import { isOutsideLoadedWindow, snapshotFloors } from './mirror-window.ts'
-import { HostClient, HostError, type HostEvent } from './host-client.ts'
+import { HostClient, HostError, type HostEvent, type HostTransport } from './host-client.ts'
 import { BotMirror, type Connection } from './bot-mirror.ts'
 
 const DROP_GRACE = 5000
@@ -31,6 +31,9 @@ export class BotSync extends BotMirror {
   private closeEvents: (() => void) | null = null
   private eventsLoop = 0
   private rewound = false
+  /** The transport whose `linkState` this store follows, and the sleep of the events loop that a link coming back cuts short. */
+  private linked: HostTransport | null = null
+  private wakeEvents: (() => void) | null = null
   /** The `since` the current events connection asked for, and the per-bot floors snapshotted at its `hello`. */
   private requestedSince = 0
   private floors = new Map<string, number>()
@@ -53,11 +56,24 @@ export class BotSync extends BotMirror {
     this.restartStream()
   }
 
+  /** Stops the events stream and lets go of the transport (the owner shuts it down); `restartStream()` brings the store back. */
+  pause() {
+    this.stopTransport()
+    this.client = null
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = null
+    this.saveCache()
+  }
+
   restartStream() {
     if (this.retired) return
     this.stopTransport()
     if (this.connection.kind !== 'online') this.setConnection({ kind: 'connecting' })
     const transport = this.makeTransport()
+    if (transport.linkState) {
+      this.linked = transport
+      transport.onLinkChange = () => this.linkChanged(transport)
+    }
     this.client = new HostClient(transport)
     this.hostRoute = this.isLoopback ? 'loopback' : null
     this.runEvents(this.client)
@@ -65,6 +81,9 @@ export class BotSync extends BotMirror {
 
   private stopTransport() {
     this.eventsLoop++
+    this.wakeEvents?.()
+    if (this.linked) this.linked.onLinkChange = null
+    this.linked = null
     this.closeEvents?.()
     this.closeEvents = null
     if (this.dropTimer) clearTimeout(this.dropTimer)
@@ -103,6 +122,42 @@ export class BotSync extends BotMirror {
     if (recovering) for (const scope of this.readingViews.values()) this.markRead(scope.botId, scope.thread)
   }
 
+  /**
+   * A transport with a link of its own (a channel) knows better than the failed calls why it is down. A stopped link ends the
+   * events loop like a 401; the link coming back cuts the loop's backoff short; the other states show as they are.
+   */
+  private linkChanged(transport: HostTransport) {
+    const link = transport.linkState?.()
+    if (!link || this.retired || this.linked !== transport) return
+    switch (link.kind) {
+      case 'unauthorized':
+        this.stopTransport()
+        return this.setConnection(link)
+      case 'online':
+        return this.wakeEvents?.()
+      case 'computerOffline':
+      case 'offline':
+        return this.setConnection(link)
+      case 'connecting':
+      case 'unpaired':
+        return // each attempt passes through connecting: the last answer stays until the link has a new one
+    }
+  }
+
+  /** Sleeps `ms`; true when the link coming back woke it early. */
+  private nap(ms: number) {
+    return new Promise<boolean>((resolve) => {
+      const done = (woken: boolean) => {
+        clearTimeout(timer)
+        if (this.wakeEvents === wake) this.wakeEvents = null
+        resolve(woken)
+      }
+      const wake = () => done(true)
+      const timer = setTimeout(() => done(false), ms)
+      this.wakeEvents = wake
+    })
+  }
+
   /** Events (catch-up since `rev`, then live) for as long as the store lives. */
   private runEvents(client: HostClient) {
     const loop = ++this.eventsLoop
@@ -133,7 +188,7 @@ export class BotSync extends BotMirror {
           this.floors = new Map()
           this.closeEvents = client.events(
             this.requestedSince,
-            'desktop',
+            this.env.client,
             (event) => {
               if (!alive()) return
               this.setConnection({ kind: 'online' })
@@ -146,12 +201,14 @@ export class BotSync extends BotMirror {
       } catch (error) {
         if (!alive()) return
         const message = error instanceof Error ? error.message : String(error)
-        this.setConnection({ kind: 'offline', message })
+        const link = client.transport.linkState?.()
+        if (link?.kind === 'unauthorized') return this.setConnection(link)
+        this.setConnection(link?.kind === 'computerOffline' ? link : { kind: 'offline', message })
         if (error instanceof HostError && error.status === 401) return
       }
       if (!alive()) return
-      await sleep(backoff)
-      backoff = Math.min(backoff * 2, 20_000)
+      backoff = (await this.nap(backoff)) ? 1000 : Math.min(backoff * 2, 20_000)
+      if (!alive()) return
       void attempt()
     }
     void attempt()

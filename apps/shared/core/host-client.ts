@@ -1,3 +1,4 @@
+import type { Connection } from './bot-mirror.ts'
 import { normalizeBot, normalizeScreen } from './models.ts'
 import type { AccessRequest, Bot, CloudStatus, Entry, Hello, ScreenState, Usage } from './models.ts'
 
@@ -26,6 +27,10 @@ export interface HostTransport {
   call(method: string, body: unknown, timeoutMs: number): Promise<unknown>
   /** Each element is one event's JSON (what SSE puts after `data:`). */
   stream(path: string, onData: (line: string) => void, onEnd: (error: HostError | null) => void): () => void
+  /** The link as a store shows it, for transports that keep a link of their own (channels). Loopback leaves both out. */
+  linkState?(): Connection | null
+  /** Called after every change of `linkState()`; BotSync owns it while it uses the transport. */
+  onLinkChange?: (() => void) | null
 }
 
 export type HostEvent =

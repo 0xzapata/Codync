@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkVersions, isBelow, parseVersion } from './compat.ts'
+import { checkVersions, isBelow, MIN_HOST, parseVersion } from './compat.ts'
 
 test('versions parse like the host and the iPhone app', () => {
   assert.deepEqual(parseVersion('v2.6'), [2, 6, 0])
@@ -12,7 +12,12 @@ test('versions parse like the host and the iPhone app', () => {
 })
 
 test('the side that must update', () => {
-  assert.deepEqual(checkVersions('2.6.0', '2.7.0', '2.7.0'), { kind: 'updateApp', minimum: '2.7.0' })
-  assert.deepEqual(checkVersions('2.7.0', '2.2.0', null), { kind: 'updateHost', version: '2.2.0', minimum: '2.12.0' })
-  assert.equal(checkVersions('2.12.0', '2.12.0', '2.3.0'), null)
+  assert.deepEqual(checkVersions('2.6.0', '2.7.0', '2.7.0', MIN_HOST), { kind: 'updateApp', minimum: '2.7.0' })
+  assert.deepEqual(checkVersions('2.7.0', '2.2.0', null, MIN_HOST), { kind: 'updateHost', version: '2.2.0', minimum: '2.12.0' })
+  assert.equal(checkVersions('2.12.0', '2.12.0', '2.3.0', MIN_HOST), null)
+})
+
+test('each client names its own oldest host', () => {
+  assert.deepEqual(checkVersions('2.16.0', '2.15.0', null, '2.16.0'), { kind: 'updateHost', version: '2.15.0', minimum: '2.16.0' })
+  assert.equal(checkVersions('2.16.0', '2.15.0', null, MIN_HOST), null)
 })

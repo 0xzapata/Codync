@@ -23,6 +23,9 @@ export type Connection =
   | { kind: 'offline'; message: string }
   | { kind: 'unauthorized'; message: string }
 
+/** Where one computer's mirror is cached in `env.storage`. */
+export const mirrorCacheKey = (computerId: string, contextId = 'local') => `codync-mirror-${contextId}-${computerId}`
+
 /**
  * The state half of `BotStore`: one computer's mirror (bots, transcripts), the selectors views
  * read, entry merging and the on-device cache.
@@ -100,7 +103,7 @@ export class BotMirror extends Observable {
 
   get mismatch(): VersionMismatch | null {
     if (!this.hostVersion) return null
-    const found = checkVersions(this.env.appVersion, this.hostVersion.version, this.hostVersion.minApp)
+    const found = checkVersions(this.env.appVersion, this.hostVersion.version, this.hostVersion.minApp, this.env.minHost)
     if (found) return found
     if (this.unreadable && isBelow(this.env.appVersion, this.hostVersion.version)) return { kind: 'updateApp', minimum: this.hostVersion.version }
     return null
@@ -212,7 +215,7 @@ export class BotMirror extends Observable {
   // MARK: cache (instant launch, offline reading)
 
   private get cacheKey() {
-    return `codync-mirror-${this.contextId}-${this.computer.id}`
+    return mirrorCacheKey(this.computer.id, this.contextId)
   }
 
   private loadCache() {

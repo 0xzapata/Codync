@@ -5,7 +5,7 @@ export type VersionMismatch =
   | { kind: 'updateApp'; minimum: string }
   | { kind: 'updateHost'; version: string; minimum: string }
 
-/** The oldest host this app works with. */
+/** The oldest host the desktop app works with; each client passes its own through `ClientEnv.minHost`. */
 export const MIN_HOST = '2.12.0'
 
 /** `major.minor.patch`, ignoring a leading `v` and any pre-release or build suffix. */
@@ -35,8 +35,8 @@ export function isBelow(version: string, minimum: string): boolean {
   return false
 }
 
-export function checkVersions(app: string, hostVersion: string, minApp: string | null | undefined): VersionMismatch | null {
+export function checkVersions(app: string, hostVersion: string, minApp: string | null | undefined, minHost: string): VersionMismatch | null {
   if (minApp && isBelow(app, minApp)) return { kind: 'updateApp', minimum: minApp }
-  if (isBelow(hostVersion, MIN_HOST)) return { kind: 'updateHost', version: hostVersion, minimum: MIN_HOST }
+  if (isBelow(hostVersion, minHost)) return { kind: 'updateHost', version: hostVersion, minimum: minHost }
   return null
 }
