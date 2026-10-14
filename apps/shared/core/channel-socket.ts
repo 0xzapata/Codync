@@ -4,8 +4,8 @@
 export interface ChannelSocket {
   /** Set by the owner right after the factory returns; each fires from a later task, never during the factory call. */
   onMessage: ((text: string) => void) | null
-  /** Fires once, for every end: a peer close frame, a failed connect (1006) or our own `close`. */
-  onClose: ((code: number, reason: string) => void) | null
+  /** Fires once, for every end: a peer close frame, a failed connect (1006) or our own `close`. `httpStatus`: the upgrade was refused with it. */
+  onClose: ((code: number, reason: string, httpStatus?: number) => void) | null
   /** Sends are held until the socket opens, so a caller may send its first message at once. */
   send(text: string): void
   /** Starts a close; never throws. */
@@ -25,6 +25,12 @@ export interface WebSocketLike {
 }
 
 export type WebSocketCtor = new (url: string, protocols?: string | string[], options?: { headers?: Record<string, string> }) => WebSocketLike
+
+/** OkHttp's message for a refused upgrade, which React Native hands over as the reason of a 1006 close. Node and browsers give no status. */
+export function refusedStatus(reason: string): number | undefined {
+  const status = /Expected HTTP 101 response but was '(\d{3})/.exec(reason)?.[1]
+  return status ? Number(status) : undefined
+}
 
 /** `new WebSocket(url)`, or `new WebSocket(url, undefined, { headers })` when headers are needed (React Native). */
 export function webSocketFactory(Ctor: WebSocketCtor): SocketFactory {
@@ -50,7 +56,8 @@ export function webSocketFactory(Ctor: WebSocketCtor): SocketFactory {
     ws.onmessage = (event) => {
       if (typeof event.data === 'string') socket.onMessage?.(event.data)
     }
-    ws.onclose = (event) => socket.onClose?.(event.code, event.reason)
+    // Only a failed connect (1006) can mean a refusal: a peer's own close frame may say anything.
+    ws.onclose = (event) => socket.onClose?.(event.code, event.reason, event.code === 1006 ? refusedStatus(event.reason) : undefined)
     ws.onerror = () => {} // a close always follows
     return socket
   }

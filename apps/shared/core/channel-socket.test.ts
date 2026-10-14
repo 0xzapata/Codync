@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { webSocketFactory, type WebSocketCtor, type WebSocketLike } from './channel-socket.ts'
+import { refusedStatus, webSocketFactory, type WebSocketCtor, type WebSocketLike } from './channel-socket.ts'
 
 class FakeWs implements WebSocketLike {
   static last: FakeWs
@@ -60,4 +60,24 @@ test('text messages and closes reach the owner; binary is ignored; unsendable cl
   socket.close(1011)
   socket.close(1000)
   assert.deepEqual(ws.closed, [4001, 1000, 1000]) // 1011 is sent as 1000
+})
+
+const OKHTTP = "Expected HTTP 101 response but was '403 Forbidden'"
+
+test('the refused status is read from the OkHttp reason, and from nothing else', () => {
+  assert.equal(refusedStatus(OKHTTP), 403)
+  assert.equal(refusedStatus("Expected HTTP 101 response but was '426 Upgrade Required'"), 426)
+  assert.equal(refusedStatus('Failed to connect to /10.0.0.2:19222'), undefined)
+  assert.equal(refusedStatus(''), undefined)
+})
+
+test('a failed connect carries the refused status to the owner; a peer close frame does not', () => {
+  const socket = factory('wss://x/relay', { 'Codync-Sig': 'v=1' })
+  const ws = FakeWs.last
+  const closes: unknown[][] = []
+  socket.onClose = (...args) => closes.push(args)
+  ws.onclose?.({ code: 1006, reason: OKHTTP })
+  ws.onclose?.({ code: 4003, reason: OKHTTP })
+  ws.onclose?.({ code: 1006, reason: 'timeout' })
+  assert.deepEqual(closes, [[1006, OKHTTP, 403], [4003, OKHTTP, undefined], [1006, 'timeout', undefined]])
 })

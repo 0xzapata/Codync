@@ -3,7 +3,7 @@
 // A link ends once, with the outcome the transport should act on.
 
 import { type ChannelSocket } from './channel-socket.ts'
-import { outcomeForClose, outcomeForReject, type Outcome } from './channel-state.ts'
+import { outcomeForClose, outcomeForRefusal, outcomeForReject, type Outcome } from './channel-state.ts'
 import type { DeviceHello, DeviceIdentity } from './device-identity.ts'
 import { FrameCodec, FrameError } from './frame-codec.ts'
 import { HostError } from './host-client.ts'
@@ -37,10 +37,12 @@ export const TIMING: Timing = {
 /**
  * `identity`: the pinned host key signed something else, so it is not our computer (final).
  * `reject`: the host's plaintext `reject`, which nothing signs. `other`: a close, a timeout, a protocol error.
+ * `httpStatus`: the server refused the upgrade (see `ChannelSocket.onClose`).
  */
 export interface LinkEnd {
   outcome: Outcome
   cause: 'identity' | 'reject' | 'other'
+  httpStatus?: number
 }
 
 export interface LinkEvents {
@@ -66,6 +68,12 @@ export interface LinkOptions {
   events: LinkEvents
 }
 
+/** The longest plaintext message taken before authentication (§7.6, as the 1 MiB socket cap on iOS), in UTF-16 units. Encrypted frames are bounded by frame-codec.ts. */
+export const MAX_TEXT = 1024 * 1024
+/** base64url of a 32-byte X25519 key and of a 64-byte Ed25519 signature. */
+const EK_LENGTH = 43
+const SIG_LENGTH = 86
+
 /** How long a rejected socket may wait for the host's own close before this side closes it. */
 const REJECT_LINGER_MS = 1000
 const other = (outcome: Outcome): LinkEnd => ({ outcome, cause: 'other' })
@@ -89,7 +97,7 @@ export class ChannelLink {
     this.lastReceived = options.now()
     this.done = new Promise((resolve) => (this.resolveDone = resolve))
     options.socket.onMessage = (text) => this.receive(text)
-    options.socket.onClose = (code) => this.finish(this.closeEnd(code), null)
+    options.socket.onClose = (code, _reason, httpStatus) => this.finish(this.closeEnd(code, httpStatus), null)
     if (options.route === 'direct') this.startHandshake()
     this.scheduleBeat()
   }
@@ -127,7 +135,8 @@ export class ChannelLink {
     }
   }
 
-  private closeEnd(code: number): LinkEnd {
+  private closeEnd(code: number, httpStatus?: number): LinkEnd {
+    if (httpStatus !== undefined) return { ...other(outcomeForRefusal(httpStatus)), httpStatus }
     if (this.o.pair && code === 4100) return other({ kind: 'stop', why: 'closed', message: 'Paired.' })
     return other(outcomeForClose(code))
   }
@@ -169,6 +178,7 @@ export class ChannelLink {
     const { ek, sig } = wire
     try {
       if (!hello || typeof ek !== 'string' || typeof sig !== 'string') throw new Error('unexpected welcome')
+      if (ek.length !== EK_LENGTH || sig.length !== SIG_LENGTH) throw new Error('welcome fields of the wrong size')
       unb64url(ek)
       unb64url(sig)
     } catch {
@@ -188,6 +198,8 @@ export class ChannelLink {
   // MARK: incoming
 
   private receive(text: string) {
+    // Before JSON.parse: whatever answers at a saved address can send this unauthenticated.
+    if (text.length > MAX_TEXT) return this.finish(PROTOCOL, 4002)
     this.lastReceived = this.o.now()
     let wire: Record<string, unknown>
     try {

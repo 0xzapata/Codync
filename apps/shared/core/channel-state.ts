@@ -59,6 +59,9 @@ export function outcomeForClose(code: number): Outcome {
   }
 }
 
+/** A relay upgrade the server refused with an HTTP status (ChannelTransport+Connection.swift `outcome(httpStatus:)`): 426 asks for an update, the rest retry. The caller counts the 403s. */
+export const outcomeForRefusal = (status: number): Outcome => (status === 426 ? stop('upgradeRequired') : RETRY)
+
 /** A plaintext `reject` (§6.1): null when a plain retry may succeed (rate limits). `leaseExpired` may come back, so it retries. */
 export function outcomeForReject(code: unknown, message: unknown): Outcome | null {
   const reason = typeof message === 'string' && message ? message : undefined
