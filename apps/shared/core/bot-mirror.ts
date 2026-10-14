@@ -23,8 +23,9 @@ export type Connection =
   | { kind: 'offline'; message: string }
   | { kind: 'unauthorized'; message: string }
 
-/** Where one computer's mirror is cached in `env.storage`. */
+/** Where one computer's mirror and composer drafts are kept in `env.storage`. */
 export const mirrorCacheKey = (computerId: string, contextId = 'local') => `codync-mirror-${contextId}-${computerId}`
+export const draftsKey = (computerId: string, contextId = 'local') => `codync-drafts-v1-${JSON.stringify([contextId, computerId])}`
 
 /**
  * The state half of `BotStore`: one computer's mirror (bots, transcripts), the selectors views
@@ -75,7 +76,7 @@ export class BotMirror extends Observable {
     this.makeTransport = makeTransport
     this.env = env
     this.contextId = contextId
-    this.composerDrafts = new ComposerDrafts(env.storage, `codync-drafts-v1-${JSON.stringify([contextId, computer.id])}`,
+    this.composerDrafts = new ComposerDrafts(env.storage, draftsKey(computer.id, contextId),
       () => this.setError("Couldn't save the draft on this device. Your text is still here; keep this window open until you send or copy it."))
     this.loadCache()
   }

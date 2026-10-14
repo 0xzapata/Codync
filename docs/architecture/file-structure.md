@@ -92,6 +92,7 @@ Codync/
 | Marketplace, Composio, connector OAuth | `host/src/market/` |
 | Screen bridge and built-in MCP tools | `host/src/screen/`, `mcp.rs` |
 | Swift transport and cloud API | `apps/ios/Kit/Sources/CodyncKit/Client/` |
+| Paired computers and their channel stores (Android) | `apps/shared/core/paired-computers.ts` (`PairedComputers`), `saved-computers.ts` (the saved list), `channel-transport.ts` |
 | TypeScript device-side channel crypto (Android) | `apps/shared/core/relay-crypto.ts`, `frame-codec.ts`, `relay-encoding.ts` |
 | Account aggregation / one host mirror | `apps/ios/Kit/Sources/CodyncUI/Store/AccountStore.swift` / `BotStore.swift` (+ `BotStore+Connection`, `+Sync`, `+Sending`, `+Actions`, `+Plugins`, `+Cache`) |
 | iPhone chat, replies, composer and trace | `apps/ios/Kit/Sources/CodyncUI/Thread/` |

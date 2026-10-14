@@ -33,6 +33,8 @@ export class BotSync extends BotMirror {
   private rewound = false
   /** The transport whose `linkState` this store follows, and the sleep of the events loop that a link coming back cuts short. */
   private linked: HostTransport | null = null
+  /** Set by `pause()`: nothing may open a transport until `restartStream()` is called on purpose. */
+  private paused = false
   private wakeEvents: (() => void) | null = null
   /** The `since` the current events connection asked for, and the per-bot floors snapshotted at its `hello`. */
   private requestedSince = 0
@@ -56,17 +58,20 @@ export class BotSync extends BotMirror {
     this.restartStream()
   }
 
-  /** Stops the events stream and lets go of the transport (the owner shuts it down); `restartStream()` brings the store back. */
+  /** Stops the events stream and lets go of the transport (its owner shuts it down); `restartStream()` brings the store back. */
   pause() {
+    this.paused = true
     this.stopTransport()
     this.client = null
     if (this.saveTimer) clearTimeout(this.saveTimer)
     this.saveTimer = null
-    this.saveCache()
+    // Before the first hello the cache holds what was loaded; saving now would stamp it with an unknown host version.
+    if (this.hello) this.saveCache()
   }
 
   restartStream() {
     if (this.retired) return
+    this.paused = false
     this.stopTransport()
     if (this.connection.kind !== 'online') this.setConnection({ kind: 'connecting' })
     const transport = this.makeTransport()
@@ -356,7 +361,7 @@ export class BotSync extends BotMirror {
           case 'connecting':
             break
           case 'offline':
-            if (!retried) {
+            if (!retried && !this.paused) {
               retried = true
               this.restartStream()
               break

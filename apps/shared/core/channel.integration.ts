@@ -17,6 +17,7 @@ import { loadDeviceIdentity } from './device-identity.ts'
 import { HostClient, type HostEvent } from './host-client.ts'
 import { connect, pair } from './host-connector.ts'
 import type { Bot } from './models.ts'
+import { PairedComputers } from './paired-computers.ts'
 import { parsePairingLink } from './pairing-link.ts'
 
 const bin = process.env.CODYNC_HOST_BIN
@@ -48,6 +49,7 @@ const home = mkdtempSync(join(tmpdir(), 'codync-channel-it-'))
 let host: ChildProcess | null = null
 let hostLog = ''
 const transports: ChannelTransport[] = []
+const apps: PairedComputers[] = []
 
 async function stopHost() {
   const child = host
@@ -63,25 +65,26 @@ let failed = false
 try {
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`
-  host = spawn(bin, ['serve', '--bind', '127.0.0.1', '--port', String(port)], {
-    env: { ...process.env, CODYNC_HOME: home, CODYNC_CLOUD: 'off' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  for (const stream of [host.stdout, host.stderr]) stream?.on('data', (chunk: Buffer) => (hostLog = (hostLog + chunk).slice(-4000)))
-  host.once('exit', (code, signal) => log(`host exited (${signal ?? code})`))
-
-  const deadline = Date.now() + 20_000
-  let healthJson: { version: string; computerId: string } | null = null
-  while (!healthJson) {
-    try {
-      const res = await fetch(`${base}/health`)
-      if (res.ok) healthJson = (await res.json()) as { version: string; computerId: string }
-    } catch {}
-    if (!healthJson) {
+  // The same home and port every time: a restart must come back as the same computer.
+  const startHost = async () => {
+    const child = spawn(bin, ['serve', '--bind', '127.0.0.1', '--port', String(port)], {
+      env: { ...process.env, CODYNC_HOME: home, CODYNC_CLOUD: 'off' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    host = child
+    for (const stream of [child.stdout, child.stderr]) stream?.on('data', (chunk: Buffer) => (hostLog = (hostLog + chunk).slice(-4000)))
+    child.once('exit', (code, signal) => log(`host exited (${signal ?? code})`))
+    const deadline = Date.now() + 20_000
+    for (;;) {
+      try {
+        const res = await fetch(`${base}/health`)
+        if (res.ok) return (await res.json()) as { version: string; computerId: string }
+      } catch {}
       assert.ok(Date.now() < deadline, 'the host did not start')
       await pause(100)
     }
   }
+  const healthJson = await startHost()
   log(`host ${healthJson.version} is up on ${base}`)
 
   const token = readFileSync(join(home, 'token'), 'utf8').trim()
@@ -162,7 +165,7 @@ try {
   const second = await connect(paired, identity, factory)
   transports.push(second)
   const memory = new Map<string, string>()
-  const mirror = new BotStore(paired, false, () => second, { appVersion: hello.version, storage: { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v) }, files: null as never })
+  const mirror = new BotStore(paired, false, () => second, { appVersion: hello.version, client: 'android', minHost: '2.16.0', storage: { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v) }, files: null as never })
   mirror.start()
   await until('the store to go online with the bot', () => mirror.connection.kind === 'online' && mirror.bots.has(botId))
   mirror.retire()
@@ -188,6 +191,69 @@ try {
   assert.equal(dials, before, 'no reconnect attempts after the revoke')
   assert.equal(streamEnd !== 'open', true, 'the open events stream ended')
   log('5 s later: zero reconnect attempts')
+
+  // PairedComputers on the same host: a second device with its own keys, as the Android app would use the shared core.
+  const disk = new Map<string, string>()
+  const storage = { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) }
+  const secrets = new Map<string, string>()
+  // The host advertises its LAN and Tailscale addresses after the first hello and the app saves them; this host listens on
+  // loopback only, so every direct address goes to it (a real host listens on the addresses it advertises).
+  const toTestHost: SocketFactory = (url, headers) => factory(url.replace(/^ws:\/\/[^/]+/, `ws://127.0.0.1:${port}`), headers)
+  const openApp = () => {
+    const app = new PairedComputers({
+      storage, secrets: { get: async (k) => secrets.get(k) ?? null, set: async (k, v) => void secrets.set(k, v) }, socketFactory: toTestHost,
+      env: { appVersion: healthJson.version, client: 'android', minHost: '2.16.0', storage, files: null as never }, scheme, deviceName: 'Integration Pixel 2',
+    })
+    apps.push(app)
+    return app
+  }
+  const storeOf = (app: PairedComputers) => app.stores.get(link.computer.id)
+  const kinds = (app: PairedComputers) => storeOf(app)?.connection.kind
+
+  const fresh = ((await local('pairing')) as { pairingUrl: string }).pairingUrl
+  const app = openApp()
+  await app.start()
+  const computer = await app.pair(fresh.replace(/([?&]urls=)[^&]*/, `$1${encodeURIComponent(base)}`))
+  assert.equal(computer.id, link.computer.id)
+  await until('PairedComputers store online', () => kinds(app) === 'online')
+  log(`PairedComputers paired "${computer.name}" from the real link and its store is online`)
+
+  app.setActive(false)
+  const idle = dials
+  await pause(1500)
+  assert.equal(dials, idle, 'a backgrounded app dials nothing')
+  app.setActive(true)
+  await until('the store online after foregrounding', () => kinds(app) === 'online')
+  log('setActive(false) then (true): the store came back online')
+  app.setActive(false)
+
+  const restarted = openApp()
+  assert.equal(restarted.computers.length, 1, 'the computer was saved')
+  await restarted.start()
+  await until('the store online after an app restart', () => kinds(restarted) === 'online')
+  log('a new PairedComputers over the same storage went online (app restart)')
+
+  const seen: string[] = []
+  const watching = storeOf(restarted)!.subscribe(() => seen.push(kinds(restarted)!))
+  await stopHost()
+  await until('the store to show the host gone', () => kinds(restarted) === 'offline' || kinds(restarted) === 'computerOffline', 30_000)
+  log(`host killed: the store shows ${kinds(restarted)}`)
+  await startHost()
+  await until('the store to come back by itself', () => kinds(restarted) === 'online', 60_000)
+  watching()
+  log(`host restarted on the same home and port: the store is online again (saw ${[...new Set(seen)].join(' > ')})`)
+
+  const devices = (await local('devices')) as { devices: { key: string; platform: string; name: string }[] }
+  const secondDevice = devices.devices.find((d) => d.name === 'Integration Pixel 2')
+  assert.ok(secondDevice, `no second device in ${JSON.stringify(devices)}`)
+  const beforeRevoke = dials
+  await local('revokeDevice', { key: secondDevice.key })
+  await until('the store to show unauthorized', () => kinds(restarted) === 'unauthorized')
+  assert.equal(restarted.isStale(link.computer.id), true)
+  log('revokeDevice: the store shows unauthorized')
+  await pause(3000)
+  assert.ok(dials - beforeRevoke <= 1, `no retries after the revoke (${dials - beforeRevoke} dials)`)
+  log('3 s later: no reconnect attempts')
   console.log('[channel] OK')
 } catch (error) {
   failed = true
@@ -195,6 +261,7 @@ try {
   if (hostLog) console.error('[channel] host output (tail):\n' + hostLog)
 } finally {
   for (const t of transports) t.shutdown()
+  for (const a of apps) a.setActive(false)
   await stopHost()
   rmSync(home, { recursive: true, force: true })
 }
