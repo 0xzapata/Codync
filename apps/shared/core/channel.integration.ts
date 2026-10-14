@@ -74,7 +74,8 @@ try {
     host = child
     for (const stream of [child.stdout, child.stderr]) stream?.on('data', (chunk: Buffer) => (hostLog = (hostLog + chunk).slice(-4000)))
     child.once('exit', (code, signal) => log(`host exited (${signal ?? code})`))
-    const deadline = Date.now() + 20_000
+    // A debug host hashes its own ~300 MB binary before it listens (service::capture_binary_identity): slow on a busy machine.
+    const deadline = Date.now() + 60_000
     for (;;) {
       try {
         const res = await fetch(`${base}/health`)
