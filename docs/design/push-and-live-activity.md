@@ -91,6 +91,12 @@ Live Activity requests carry:
 
 Host delivery is currently best effort with a 10-second request timeout. There is no durable delivery queue or delivery receipt from iOS; a successful APNs response does not prove display. Second-resolution timestamps also do not provide a unique run identifier. Durable retries and activity identities per task would need a follow-up protocol change; this implementation does not claim exactly-once or guaranteed ordered delivery.
 
+## Android (FCM)
+
+An Android phone registers its FCM token with `POST /register` using `platform: "android"` and `kind: "alert"`, then hands the ticket to the host exactly as the iPhone does; the host sends the same `/push-batch` request. For an Android ticket the Worker sends a data-only, high-priority FCM HTTP v1 message (`android.priority: HIGH`, one-hour TTL, no `notification` block) whose string `data` carries the generic `title` and `body`, `threadId`, `category`, `botId`, `computerId`, `ctx` and the same `sealed` payload. The relay still sees only generic text.
+
+The app wakes in a background task, decrypts `sealed` with its local key and posts the notification itself. Doze and OEM battery savers can delay or drop high-priority messages, so delivery is best effort like APNs. There is no Live Activity or Dynamic Island on Android: `kind: "liveactivity"` is rejected, and the host's activity updates never reach an Android ticket. A token that FCM reports as unregistered returns 410 and the host forgets the ticket. The Worker needs the `FCM_SERVICE_ACCOUNT` secret; without it Android pushes return 503.
+
 ## Why only “Done” appeared
 
 The previous public fallback was literally `Codync / Done`. Any missing `sealed`, `ctx`, inaccessible shared key, failed authentication or extension packaging problem kept that fallback. Device verification reproduced a more specific cause: five authorized device identities pointed to this phone. One current identity decrypted the completion normally; four obsolete identities produced generic fallbacks for the same event. The batched Worker path now selects the latest registration for the physical token across those identities.
