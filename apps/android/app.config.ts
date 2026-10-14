@@ -39,6 +39,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-secure-store',
+    'expo-sqlite',
+    'expo-system-ui',
     ['expo-camera', { cameraPermission: 'Codync uses the camera to scan the pairing code that your computer shows.', recordAudioAndroid: false }],
   ],
   experiments: { typedRoutes: true },
