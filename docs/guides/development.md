@@ -80,6 +80,19 @@ npm run prebuild && cd android && ./gradlew assembleDebug   # APK without a devi
 
 `android/` is generated build output and stays out of git. Codync Dev (`com.pokai.codync.android.dev`) and Codync (`com.pokai.codync.android`) install side by side. `npm run android:main` builds the release variant.
 
+### Android: pair with a test host
+
+Pairing needs a host the phone can reach. Run one on loopback in a temporary home, with the cloud off, and print its link:
+
+```sh
+cd host && cargo build
+export CODYNC_HOME=$(mktemp -d) CODYNC_CLOUD=off
+./target/debug/codync-host serve --port 19377 --bind <tailscale-ip> &   # an address the phone can route to, never a public one
+./target/debug/codync-host pair --port 19377 --json                 # "pairingUrl": codync-dev://pair?v=3&...
+```
+
+A Dev build (`CODYNC_ENV=dev`) accepts `codync-dev://` links and a Main build `codync://` links; the other scheme is refused with "That isn't a Codync pairing code." On the phone, scan the QR in the app (Pair a computer), paste the link into the app's field, or open the link from a browser or Notes: the app pairs without leaving its screen and shows the result in a dialog. The direct address is plain `ws://` (every frame is still end-to-end encrypted), which the manifest allows through `usesCleartextTraffic`. Stop the host and delete the temporary home afterwards.
+
 ### Android release builds
 
 - **Version**: `versionName` is `MARKETING_VERSION`; `versionCode` is `major * 10000 + minor * 100 + patch` (2.16.0 is 21600; `versionCode()` in `apps/android/app-environment.ts` throws when minor or patch is over 99). Each release therefore has a higher code, which Android needs to install it over the previous one.

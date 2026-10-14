@@ -1,24 +1,25 @@
-import { Link } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
-import { environment } from '../environment'
+import { StyleSheet } from 'react-native'
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
+import { ComputersScreen } from '../features/computers/ComputersScreen'
+import { PairingFlow } from '../features/pairing/PairingFlow'
+import { Welcome } from '../features/pairing/Welcome'
+import { appModel } from '../model/app-model'
+import { rootScreen } from '../model/root-screen'
+import { useModel } from '../model/use-model'
+import { Motion } from '../ui/motion'
 
-export default function Home() {
+/** welcome -> pairing -> the app (RootView.swift): decided by the paired computers, `welcomed` and the persisted `completed`. */
+export default function Root() {
+  const app = useModel(appModel)
+  const paired = useModel(app.paired)
+  const screen = rootScreen({ computers: paired.computers.length, welcomed: app.welcomed, completed: app.completed })
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>{environment.name}</Text>
-      <Text style={styles.subtitle}>Pair with your computer</Text>
-      {environment.environment === 'dev' ? (
-        <Link href="/kit" style={styles.link}>
-          UI kit
-        </Link>
-      ) : null}
-    </View>
+    <Animated.View key={screen} entering={FadeIn.duration(Motion.fade.duration)} exiting={FadeOut.duration(Motion.fade.duration)} style={styles.fill}>
+      {screen === 'welcome' ? <Welcome onStart={app.welcome} /> : null}
+      {screen === 'pair' ? <PairingFlow onPaired={() => undefined} onSkip={app.skip} onBack={app.backToWelcome} /> : null}
+      {screen === 'main' ? <ComputersScreen /> : null}
+    </Animated.View>
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  title: { fontSize: 28, fontWeight: '600' },
-  subtitle: { fontSize: 16, opacity: 0.6 },
-  link: { marginTop: 24, fontSize: 14, opacity: 0.5, padding: 12 },
-})
+const styles = StyleSheet.create({ fill: { ...StyleSheet.absoluteFill } })

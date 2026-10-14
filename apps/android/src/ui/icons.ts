@@ -31,6 +31,16 @@ export const ICONS = {
   'doc.on.doc': { material: 'content_copy' },
   'person.crop.circle': { material: 'account_circle' },
   'bubble.left.and.bubble.right': { material: 'forum' },
+  wifi: { material: 'wifi' },
+  cloud: { material: 'cloud' },
+  terminal: { material: 'terminal' },
+  'arrow.right': { material: 'arrow_forward' },
+  'arrow.up.right': { material: 'north_east' },
+  'arrow.down.circle': { material: 'arrow_circle_down' },
+  'lock.fill': { material: 'lock' },
+  'checkmark.circle.fill': { material: 'check_circle' },
+  'play.circle.fill': { material: 'play_circle' },
+  'wifi.exclamationmark': { material: 'signal_wifi_bad' },
 } as const satisfies Record<string, { material: AndroidSymbol }>
 
 export type IconName = keyof typeof ICONS

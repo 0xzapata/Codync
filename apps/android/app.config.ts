@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ExpoConfig } from 'expo/config'
+import { withAndroidManifest, type ConfigPlugin } from 'expo/config-plugins'
 import { ENVIRONMENTS, parseEnv, versionCode } from './app-environment.ts'
 
 const env = parseEnv(process.env.CODYNC_ENV)
@@ -17,6 +18,15 @@ const plistValue = (key: string): string => {
 // One regex, so the Android version string always equals the iOS one.
 const version = /^\s*MARKETING_VERSION:\s*(\S+)/m.exec(readFileSync(join(__dirname, '../project.yml'), 'utf8'))?.[1]
 if (!version) throw new Error('apps/project.yml has no MARKETING_VERSION')
+
+// The direct path to a computer is `ws://<LAN or Tailscale address>:19222/channel`: plain text on the wire, but every frame is
+// end-to-end encrypted (docs/reference/remote-relay.md). Android 9+ refuses cleartext sockets unless the manifest allows them.
+const allowDirectChannel: ConfigPlugin = (c) =>
+  withAndroidManifest(c, (m) => {
+    const app = m.modResults.manifest.application?.[0]
+    if (app) app.$['android:usesCleartextTraffic'] = 'true'
+    return m
+  })
 
 const config: ExpoConfig = {
   name,
@@ -49,4 +59,4 @@ const config: ExpoConfig = {
   extra: { environment: env, cloudURL: plistValue('cloudURL'), clerkPublishableKey: plistValue('clerkPublishableKey') },
 }
 
-export default config
+export default allowDirectChannel(config)
