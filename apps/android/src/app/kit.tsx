@@ -20,7 +20,7 @@ import { Toggle } from '../ui/Toggle'
 import { ValueRow } from '../ui/ValueRow'
 import { AVATAR_SHAPES, AVATAR_SWATCHES, useColors, type AvatarMood } from '../ui/theme'
 
-// A temporary screen for looking at the shared UI kit on a phone; pairing replaces the home link to it.
+// A dev-build screen for looking at the shared UI kit on a phone; the computers screen links to it.
 
 const MOODS: AvatarMood[] = ['idle', 'working', 'needsInput']
 const ORB_STATES: OrbState[] = ['working', 'searching', 'listening', 'connecting', 'shaping']
