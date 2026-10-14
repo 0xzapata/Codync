@@ -60,6 +60,7 @@ Shared deterministic [vectors](fixtures/remote-relay-vectors.json) and their [ge
 | Host identity / crypto / channel | `host/src/remote/identity.rs`, `crypto.rs`, `channel.rs` |
 | Host cloud / relay | `host/src/remote/cloud.rs`, `relay.rs` |
 | Swift transports / identity | `apps/ios/Kit/Sources/CodyncKit/Client/` |
+| TypeScript device-side channel crypto (Android) | `apps/shared/core/relay-crypto.ts`, `frame-codec.ts`, `relay-encoding.ts` |
 | Account and per-computer state | `apps/ios/Kit/Sources/CodyncUI/` |
 | iOS account integration | `apps/ios/App/AccountSession.swift` |
 | Desktop account, device key, cloud API | `apps/desktop/src/main/account.ts`, `cloud.ts` |
