@@ -5,7 +5,8 @@
 import { chacha20poly1305 } from '@noble/ciphers/chacha.js'
 import { ed25519, x25519 } from '@noble/curves/ed25519.js'
 import { expand, extract } from '@noble/hashes/hkdf.js'
-import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToNumberLE } from '@noble/curves/utils.js'
+import { sha256, sha512 } from '@noble/hashes/sha2.js'
 import { b64url, concat, fromUtf8, unb64url, utf8 } from './relay-encoding.ts'
 
 export interface SignKey {
@@ -41,10 +42,19 @@ export function boxKey(priv: Uint8Array = random(32)): BoxKey {
 
 export const sign = (key: SignKey, msg: Uint8Array): Uint8Array => ed25519.sign(msg, key.seed)
 
-/** False on any bad signature or malformed input. */
+/** Ed25519 as the host's dalek `verify_strict` checks it. False on any bad signature or malformed input. */
 export function verify(pub: Uint8Array, sig: Uint8Array, msg: Uint8Array): boolean {
   try {
-    return ed25519.verify(sig, msg, pub, { zip215: false })
+    if (pub.length !== 32 || sig.length !== 64) return false
+    const { Point } = ed25519
+    // zip215 false: canonical encodings only. Small-order A or R is out (noble's own check covers only A, and it is cofactored).
+    const A = Point.fromBytes(pub, false)
+    const R = Point.fromBytes(sig.subarray(0, 32), false)
+    if (A.isSmallOrder() || R.isSmallOrder()) return false
+    const S = bytesToNumberLE(sig.subarray(32))
+    const k = Point.Fn.create(bytesToNumberLE(sha512(concat(sig.subarray(0, 32), pub, msg))))
+    // Uncofactored: [S]B == R + [k]A. multiplyUnsafe throws on S >= L (caught below), as dalek rejects a non-canonical S.
+    return Point.BASE.multiplyUnsafe(S).equals(R.add(A.multiplyUnsafe(k)))
   } catch {
     return false
   }

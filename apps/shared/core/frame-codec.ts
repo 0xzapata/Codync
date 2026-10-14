@@ -15,6 +15,9 @@ export const REKEY_AT = 2 ** 32
 
 const FLAG_LAST = 0x00
 const FLAG_MORE = 0x01
+/** Longest `d` of a valid frame: base64url of flag (1) + CHUNK + tag (16). Frame text adds `{"t":"f","c":<10 digits>,"d":""}` (31 chars); 64 leaves slack. */
+const MAX_D = Math.ceil(((CHUNK + 17) * 4) / 3)
+const MAX_FRAME_TEXT = MAX_D + 64
 
 /** `protocol`: wrong counter, bad tag or malformed frame (close 4002). `tooLarge`: over the cap (4013). `rekey`: counter exhausted (4011). */
 export type FrameErrorKind = 'protocol' | 'tooLarge' | 'rekey'
@@ -36,8 +39,9 @@ export function sealFrame(key: Uint8Array, c: number, last: boolean, chunk: Uint
   return b64url(chacha20poly1305(key, frameNonce(c), frameAad(c)).encrypt(plaintext))
 }
 
-/** Throws `FrameError('protocol')` on a bad tag, a bad flag or malformed base64. */
+/** Throws `FrameError('protocol')` on a bad tag, a bad flag or malformed base64, `'tooLarge'` on a `d` or chunk over the frame size. */
 export function openFrame(key: Uint8Array, c: number, d: string): { last: boolean; chunk: Uint8Array } {
+  if (d.length > MAX_D) throw new FrameError('tooLarge', `frame data of ${d.length} characters is over ${MAX_D}`)
   let pt: Uint8Array
   try {
     pt = chacha20poly1305(key, frameNonce(c), frameAad(c)).decrypt(unb64url(d))
@@ -45,6 +49,7 @@ export function openFrame(key: Uint8Array, c: number, d: string): { last: boolea
     throw new FrameError('protocol', "frame doesn't decrypt")
   }
   if (pt[0] !== FLAG_LAST && pt[0] !== FLAG_MORE) throw new FrameError('protocol', 'bad frame flag')
+  if (pt.length > CHUNK + 1) throw new FrameError('tooLarge', `chunk of ${pt.length - 1} bytes is over ${CHUNK}`)
   return { last: pt[0] === FLAG_LAST, chunk: pt.subarray(1) }
 }
 
@@ -61,7 +66,8 @@ export interface FrameCodecOptions {
 export class FrameCodec {
   private sendC = 0
   private recvC = 0
-  private parts: Uint8Array[] = []
+  // One buffer for the message being reassembled: grows by doubling, never past maxRecv, so frame count costs no memory.
+  private buf = new Uint8Array(0)
   private buffered = 0
   private readonly opts: FrameCodecOptions
 
@@ -97,18 +103,32 @@ export class FrameCodec {
     if (frame.c !== this.recvC) throw new FrameError('protocol', `frame counter ${frame.c}, expected ${this.recvC}`)
     const { last, chunk } = openFrame(this.opts.recvKey, frame.c, frame.d)
     this.recvC += 1
+    // The host seals only a full chunk before the last one, never an empty one (crypto.rs Sealer): an empty MORE frame is a stall.
+    if (!last && chunk.length === 0) throw new FrameError('protocol', 'empty non-final chunk')
     if (this.buffered + chunk.length > this.opts.maxRecv) throw new FrameError('tooLarge', `message is over ${this.opts.maxRecv} bytes`)
-    this.parts.push(chunk)
-    this.buffered += chunk.length
+    this.append(chunk)
     if (!last) return null
-    const message = fromUtf8(concat(...this.parts))
-    this.parts = []
+    const message = fromUtf8(this.buf.subarray(0, this.buffered))
+    this.buf = new Uint8Array(0)
     this.buffered = 0
     return message
+  }
+
+  /** Callers checked `buffered + chunk.length <= maxRecv`, so the doubled size, capped at maxRecv, always fits the chunk. */
+  private append(chunk: Uint8Array) {
+    const need = this.buffered + chunk.length
+    if (need > this.buf.length) {
+      const grown = new Uint8Array(Math.min(this.opts.maxRecv, Math.max(need, 2 * this.buf.length, 4096)))
+      grown.set(this.buf.subarray(0, this.buffered))
+      this.buf = grown
+    }
+    this.buf.set(chunk, this.buffered)
+    this.buffered = need
   }
 }
 
 function parseFrame(text: string): { c: number; d: string } {
+  if (text.length > MAX_FRAME_TEXT) throw new FrameError('tooLarge', `frame of ${text.length} characters is over ${MAX_FRAME_TEXT}`)
   let f: unknown
   try {
     f = JSON.parse(text)
