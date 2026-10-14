@@ -110,6 +110,7 @@ trails them (App Store review), so nudging a computer from it would only be nois
 |---|---|
 | iPhone | Card at the top of the bot list (App Store version from the lookup), *Update* opens the App Store |
 | Desktop | *Update to <version>* in the menu bar's Settings → Updates and on the Settings Updates page |
+| Android | Update card that links `releases/latest/download/codync-android.apk` (planned). Every `v*` tag attaches that APK |
 | Terminal client | — (it is the host binary) |
 
 ### Wire shape snapshot

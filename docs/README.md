@@ -11,6 +11,7 @@ Source review, a passing build, local integration tests and production acceptanc
 | Understand clients, host, cloud and data ownership | [Architecture](architecture/overview.md) |
 | Work on the macOS, Linux and Windows desktop app (Electron) | [Desktop app](architecture/desktop-app.md) |
 | Build, install, restart and run checks | [Development](guides/development.md) |
+| Build, sign or release the Android app (APK, signing key, CI) | [Development: Android app](guides/development.md#android-app) |
 | Test a phone over Cloudflare instead of LAN | [Cloudflare testing](guides/cloudflare-testing.md) |
 | Configure dev/main or deploy the services | [Environments and deployment](guides/environments-and-deployment.md) |
 | Run the host on a Linux server or cloud VM | [Linux servers](guides/linux-servers.md) |

@@ -68,7 +68,7 @@ Codync/
 ## Targets
 
 - `apps/desktop/` — desktop app for macOS, Linux and Windows (Electron; `npm run dev`, packaged by `.github/workflows/release-desktop.yml`)
-- `apps/android/` — Android app (Expo, React Native, TypeScript; Expo Router routes in `src/app/`, `app.config.ts` picks the `dev` or `main` environment)
+- `apps/android/` — Android app (Expo, React Native, TypeScript; Expo Router routes in `src/app/`, `app.config.ts` picks the `dev` or `main` environment; `plugins/` holds the Expo config plugin that signs the release APK)
 - `apps/shared/core/` — the TypeScript client core the desktop app (and the Android app) imports: wire models, `HostClient`, `BotStore` and its parts, with no runtime dependencies and no DOM (`tsconfig.json` enforces it). Clients inject a `ClientEnv` (`client-env.ts`); flat folder, kebab-case names
 - `iOS` (`apps/ios/`) — iOS app
 - `Screen` (`apps/screen-macos/`) — Codync Screen: capture, input and WebRTC for Remote screen, embedded in the macOS desktop app (`Contents/Library/LoginItems`); starts the computer-use driver it carries in `Contents/Helpers`
