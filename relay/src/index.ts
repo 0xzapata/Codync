@@ -6,13 +6,16 @@
 // one device — without ever learning the raw token or holding a shared secret.
 //
 //   POST /register { token, env: "sandbox" | "production", kind: "alert" | "liveactivity" } -> { ticket }
+//   POST /register { platform: "android", token: <FCM token>, kind: "alert" } -> { ticket }
 //   POST /push     { ticket, alert?: { title, body }, threadId?, category?, data?, mutableContent?,
 //                    liveActivity?: { event: "update" | "end", contentState } }
 //
 // `mutableContent: true` sets `mutable-content: 1` so the Notification Service Extension can replace the
 // generic alert with the host's end-to-end encrypted title/body (`data.sealed`).
+// An Android ticket (`p: "android"`) gets the same request as a data-only FCM message instead.
 
 import { ApnsClient, Notification, PushType, Priority } from "@fivesheepco/cloudflare-apns2";
+import { sendFcm } from "./fcm.ts";
 
 export interface Env {
   APNS_TEAM_ID: string;
@@ -20,11 +23,16 @@ export interface Env {
   APNS_SIGNING_KEY: string;
   /** base64 of 32 random bytes: `openssl rand -base64 32` */
   TICKET_KEY: string;
+  /** Firebase service-account JSON (`project_id`, `client_email`, `private_key`); only Android pushes need it. */
+  FCM_SERVICE_ACCOUNT?: string;
 }
 
 type ApnsEnv = "sandbox" | "production";
 type Kind = "alert" | "liveactivity";
-interface TicketPayload { t: string; e: ApnsEnv; k: Kind; b?: string }
+/** A ticket without `p` is APNs (every ticket issued before Android existed). */
+interface ApnsTicket { t: string; e: ApnsEnv; k: Kind; b?: string; p?: undefined }
+interface FcmTicket { t: string; k: "alert"; p: "android" }
+type TicketPayload = ApnsTicket | FcmTicket;
 
 const BUNDLE_ID = "com.pokai.Codync.ios";
 
@@ -99,7 +107,13 @@ function client(env: Env, apnsEnv: ApnsEnv, kind: Kind, bundleId?: string): Apns
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 async function register(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { token?: string; env?: string; kind?: string; bundleId?: string } | null;
+  const body = (await req.json().catch(() => null)) as { token?: string; env?: string; kind?: string; bundleId?: string; platform?: string } | null;
+  if (body?.platform === "android") {
+    if (typeof body.token !== "string" || !/^[A-Za-z0-9_:-]{100,4096}$/.test(body.token)) return json({ error: "invalid token" }, 400);
+    if (body.kind !== "alert") return json({ error: "invalid kind" }, 400);
+    return json({ ticket: await sealTicket(env, { t: body.token, k: "alert", p: "android" }) });
+  }
+  if (body?.platform !== undefined) return json({ error: "invalid platform" }, 400);
   if (typeof body?.token !== "string" || !/^(?:[0-9a-fA-F]{2}){16,100}$/.test(body.token)) return json({ error: "invalid token" }, 400);
   if (body.env !== "production" && body.env !== "sandbox") return json({ error: "invalid environment" }, 400);
   if (body.kind !== "alert" && body.kind !== "liveactivity") return json({ error: "invalid kind" }, 400);
@@ -152,27 +166,38 @@ export function liveActivityAps(la: NonNullable<PushBody["liveActivity"]>, now =
   return aps;
 }
 
+type AlertBody = PushBody & { alert: NonNullable<PushBody["alert"]> };
+
+function validAlert(body: PushBody): body is AlertBody {
+  return !!body.alert && typeof body.alert === "object" &&
+    (body.alert.title === undefined || typeof body.alert.title === "string") &&
+    (body.alert.body === undefined || typeof body.alert.body === "string") &&
+    (body.data === undefined || (!!body.data && typeof body.data === "object" && !Array.isArray(body.data) && !("aps" in body.data)));
+}
+
+async function pushAndroid(body: PushBody, t: FcmTicket, env: Env, fetchFn: typeof fetch): Promise<Response> {
+  if (!validAlert(body)) return json({ error: "invalid alert" }, 400);
+  const r = await sendFcm(env.FCM_SERVICE_ACCOUNT, t.t, body, fetchFn);
+  return json(r.body, r.status);
+}
+
 export function tokenIsGone(error: { reason?: string; statusCode?: number }): boolean {
   return error.statusCode === 410 || ["Unregistered", "BadDeviceToken"].includes(error.reason ?? "");
 }
 
-async function push(req: Request, env: Env): Promise<Response> {
+export async function push(req: Request, env: Env, fetchFn: typeof fetch = fetch): Promise<Response> {
   const body = (await req.json().catch(() => null)) as PushBody | null;
   const t = body?.ticket ? await openTicket(env, body.ticket) : null;
   if (!body || !t) return json({ error: "invalid ticket" }, 403);
+  if (t.p === "android") return pushAndroid(body, t, env, fetchFn);
   // ponytail: no per-ticket rate limit; add a Durable Object counter if tickets get abused.
   try {
     if (t.k === "alert") {
-      if (!body.alert || typeof body.alert !== "object" ||
-          (body.alert.title !== undefined && typeof body.alert.title !== "string") ||
-          (body.alert.body !== undefined && typeof body.alert.body !== "string") ||
-          (body.data !== undefined && (!body.data || typeof body.data !== "object" || Array.isArray(body.data) || "aps" in body.data))) {
-        return json({ error: "invalid alert" }, 400);
-      }
+      if (!validAlert(body)) return json({ error: "invalid alert" }, 400);
       const notification = new Notification(t.t, {
           type: PushType.alert,
           priority: Priority.immediate,
-          aps: alertAps({ ...body, alert: body.alert }),
+          aps: alertAps(body),
           data: body.data ?? {},
           expiration: Math.floor(Date.now() / 1000) + 3600,
         });
@@ -205,13 +230,15 @@ async function push(req: Request, env: Env): Promise<Response> {
   }
 }
 
-/** One physical APNs destination receives only the newest registration for this event.
+/** One physical push destination (APNs or FCM) receives only the newest registration for this event.
  * The host cannot do this comparison itself because it never sees raw APNs tokens.
  */
 export function latestTicketIndices(tickets: Array<TicketPayload | null>): Set<number> {
   const latest = new Map<string, number>();
   tickets.forEach((ticket, index) => {
-    if (ticket) latest.set(`${ticket.b ?? BUNDLE_ID}:${ticket.e}:${ticket.k}:${ticket.t.toLowerCase()}`, index);
+    if (!ticket) return;
+    // FCM tokens are case-sensitive; APNs tokens are hex.
+    latest.set(ticket.p === "android" ? `android:${ticket.t}` : `${ticket.b ?? BUNDLE_ID}:${ticket.e}:${ticket.k}:${ticket.t.toLowerCase()}`, index);
   });
   return new Set(latest.values());
 }
