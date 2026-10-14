@@ -117,6 +117,17 @@ npm run prebuild && cd android && ./gradlew assembleDebug   # APK without a devi
 | Cloud integration | `cd cloud && env -u CODYNC_CLOUD npm run e2e` | Built host; see [Cloudflare testing](cloudflare-testing.md) |
 | APNs relay | `cd relay && npm ci && npm test && npm run typecheck` | Separate package from `cloud/` |
 
+### Channel integration test
+
+`apps/shared/core/channel.integration.ts` pairs a real `codync-host` with the shared core's channel transport over the direct path (pair, reconnect, hello, events, create a bot, send, revoke). It builds nothing and is not part of `npm test`. Install the core dependencies first (`npm ci` in `apps/shared/core`), then run it with a built host:
+
+```sh
+cd host && cargo build
+cd ../apps/desktop && CODYNC_HOST_BIN=$PWD/../../host/target/debug/codync-host npm run test:channel
+```
+
+It starts the host on a free loopback port with a fresh `CODYNC_HOME` and `CODYNC_CLOUD=off`, then stops the host and deletes that folder, also on failure. The relay path is covered by unit tests only; its live check needs the cloud ([Cloudflare testing](cloudflare-testing.md)). CI runs it as the `channel` job in `host.yml`.
+
 ### Screen helpers
 
 Enable the repository's staged-file checks once per checkout:
