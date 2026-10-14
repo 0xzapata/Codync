@@ -37,6 +37,8 @@ type Race =
   | { kind: 'none' }
 
 const RETRY: Outcome = { kind: 'retry' }
+/** The relay refuses an upgrade with 403 when it no longer knows this device; three retries in a row, as on iOS, before it counts as revoked. */
+const MAX_REFUSAL_RETRIES = 3
 const offlineError = () => new HostError(0, 'Your computer is offline.')
 
 export class ChannelTransport implements HostTransport {
@@ -57,6 +59,8 @@ export class ChannelTransport implements HostTransport {
   private started = false
   private closed = false
   private restartRequested = false
+  /** Consecutive relay upgrades refused with 403; a finished handshake resets it. */
+  private refusals = 0
   private wake: (() => void) | null = null
 
   constructor(options: ChannelTransportOptions) {
@@ -186,6 +190,11 @@ export class ChannelTransport implements HostTransport {
         outcome = RETRY
       }
       if (this.closed) return
+      // A final outcome wins over a reconnect() that a consumer asked for while the link was ending (§7.6: no retry after a revoke).
+      if (outcome.kind === 'stop') {
+        this.restartRequested = false
+        return this.setState(outcome.message ? { kind: 'stopped', why: outcome.why, message: outcome.message } : { kind: 'stopped', why: outcome.why })
+      }
       if (this.restartRequested) {
         this.restartRequested = false
         backoff.reset()
@@ -195,7 +204,6 @@ export class ChannelTransport implements HostTransport {
         backoff.reset()
         continue
       }
-      if (outcome.kind === 'stop') return this.setState(outcome.message ? { kind: 'stopped', why: outcome.why, message: outcome.message } : { kind: 'stopped', why: outcome.why })
       // The relay said the computer is off: keep saying so rather than "can't reach".
       if (this.state.kind !== 'hostOffline') this.setState({ kind: 'failed', reason: outcome.reason ?? UNREACHABLE })
       await this.sleep(backoff.next(this.o.now() - started))
@@ -226,7 +234,7 @@ export class ChannelTransport implements HostTransport {
       const race = await this.raceDirect(urls)
       if (this.closed || this.restartRequested) {
         if (race.kind === 'connected') race.link.abort()
-        return RETRY
+        return race.kind === 'end' ? race.end.outcome : RETRY
       }
       switch (race.kind) {
         case 'connected':
@@ -313,13 +321,20 @@ export class ChannelTransport implements HostTransport {
     if (link.ready) this.install(link)
     const end = await link.done
     this.link = null
-    this.mux.detach(HostError.unreachable())
-    return end.outcome
+    const outcome = end.httpStatus === 403 ? this.refused() : end.outcome
+    // Work in flight learns why the transport stopped, not that the network blinked.
+    this.mux.detach(outcome.kind === 'stop' ? stopError(outcome.why, outcome.message) : HostError.unreachable())
+    return outcome
+  }
+
+  private refused(): Outcome {
+    return ++this.refusals <= MAX_REFUSAL_RETRIES ? RETRY : { kind: 'stop', why: 'unauthorized' }
   }
 
   /** The channel keys are installed (again, after a relay re-handshake). */
   private install(link: ChannelLink) {
     if (this.link !== link) return
+    this.refusals = 0
     this.mux.attach((message) => link.sendInner(message))
     this.setState({ kind: 'ready', route: link.route })
     if (!this.o.pairingCode) void this.refreshComputer()

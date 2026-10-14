@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { after, describe, test } from 'node:test'
+import { MAX_TEXT } from './channel-link.ts'
 import { ChannelTransport, type ChannelTransportOptions } from './channel-transport.ts'
 import type { ChannelSocket, SocketFactory } from './channel-socket.ts'
 import type { ChannelState } from './channel-state.ts'
@@ -36,7 +37,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 class FakeSocket implements ChannelSocket {
   onMessage: ((text: string) => void) | null = null
-  onClose: ((code: number, reason: string) => void) | null = null
+  onClose: ((code: number, reason: string, httpStatus?: number) => void) | null = null
   closeCode: number | null = null
   dead = false
   private readonly conn: Conn
@@ -104,13 +105,19 @@ class FakeHost {
   relayPresence = true
   /** Stop answering everything (a silent, half-open link). */
   mute = false
+  /** The HTTP status a relay refuses the nth connection's upgrade with (as React Native reports it), or null to accept. */
+  refuseWith: ((n: number) => number | null) | null = null
   /** Return true to take over an inner message. */
   onInner: ((conn: Conn, msg: Msg) => boolean | void) | null = null
 
   readonly factory: SocketFactory = (url, headers) => {
     const conn = new Conn(this, url, headers)
     this.conns.push(conn)
-    if (conn.relay && this.relayPresence) setImmediate(() => conn.presence(true))
+    const refused = conn.relay ? this.refuseWith?.(this.conns.length - 1) : null
+    if (refused) {
+      conn.socket.dead = true
+      setImmediate(() => conn.socket.onClose?.(1006, `Expected HTTP 101 response but was '${refused} Refused'`, refused))
+    } else if (conn.relay && this.relayPresence) setImmediate(() => conn.presence(true))
     return conn.socket
   }
 
@@ -360,6 +367,52 @@ describe('failures', () => {
     }
   })
 
+  test('a terminal close beats a reconnect() asked for by a consumer while the link ends', async () => {
+    const host = new FakeHost()
+    const t = transportFor(host)
+    await t.call('echo', 1, 2000)
+    t.stream('/term/t1', () => {}, () => t.reconnect())
+    await until(() => host.conns[0]!.inner.some((m) => m.sub), 'the subscription')
+    host.conns[0]!.socket.end(4003)
+    await until(() => t.state.kind === 'stopped', 'stopped')
+    assert.deepEqual(t.state, { kind: 'stopped', why: 'revoked' })
+    await pause(80)
+    assert.equal(host.conns.length, 1, 'no new socket')
+    assert.equal(t.state.kind, 'stopped')
+  })
+
+  test('an identity mismatch beats a reconnect() that lands while the direct race decides', async () => {
+    const host = new FakeHost()
+    host.badWelcome = true
+    const factory: SocketFactory = (url, headers) => {
+      const socket = host.factory(url, headers)
+      const close = socket.close.bind(socket)
+      socket.close = (code) => (code === 4001 && t.reconnect(), close(code))
+      return socket
+    }
+    const t = transportFor(host, { socketFactory: factory })
+    t.start()
+    await until(() => t.state.kind === 'stopped', 'stopped')
+    assert.deepEqual(t.state, { kind: 'stopped', why: 'identityChanged' })
+    await pause(80)
+    assert.equal(host.conns.length, 1, 'no new socket')
+  })
+
+  test('calls and streams in flight when the transport stops get the stop error, not "unreachable"', async () => {
+    for (const [code, status] of [[4003, 401], [4400, 426]] as const) {
+      const host = new FakeHost()
+      host.onInner = (_c, msg) => msg.m === 'slow' || msg.sub === 'term' || undefined
+      const t = transportFor(host)
+      await t.call('echo', 1, 2000)
+      const pending = t.call('slow', null, 5000)
+      const ended = new Promise<HostError | null>((resolve) => t.stream('/term/t1', () => {}, resolve))
+      await until(() => host.conns[0]!.inner.some((m) => m.m === 'slow') && host.conns[0]!.inner.some((m) => m.sub), 'both requests')
+      host.conns[0]!.socket.end(code)
+      await assert.rejects(pending, (e: HostError) => e.status === status)
+      assert.equal((await ended)?.status, status, `stream ended by ${code}`)
+    }
+  })
+
   test('other closes retry with a fresh handshake; the state shows failed in between', async () => {
     const host = new FakeHost()
     const t = transportFor(host)
@@ -405,6 +458,87 @@ describe('failures', () => {
     assert.equal((await ended)?.status, 401)
     assert.equal(host.conns[0]!.socket.closeCode, 1000)
     await assert.rejects(t.call('echo', 1, 100), (e: HostError) => e.status === 401)
+  })
+})
+
+describe('plaintext before authentication', () => {
+  const pongOfLength = (length: number) => {
+    const pad = length - JSON.stringify({ t: 'pong', p: '' }).length
+    return { t: 'pong', p: 'x'.repeat(pad) }
+  }
+
+  test('text over 1 MiB closes the link as a protocol error; exactly 1 MiB is read', async () => {
+    const host = new FakeHost()
+    const t = transportFor(host)
+    await t.call('echo', 1, 2000)
+    const first = host.conns[0]!
+    first.plain(pongOfLength(MAX_TEXT))
+    await pause(60)
+    assert.equal(first.socket.closeCode, null)
+    first.plain(pongOfLength(MAX_TEXT + 1))
+    await until(() => first.socket.closeCode === 4002, 'close 4002')
+    await until(() => host.conns.length === 2 && t.state.kind === 'ready', 'a new channel')
+  })
+
+  test('a welcome whose ek or sig has the wrong size is a protocol error, before any decoding', async () => {
+    for (const [ek, sig] of [['A'.repeat(44), 'A'.repeat(86)], ['A'.repeat(43), 'A'.repeat(88)], ['A'.repeat(43000), 'A'.repeat(86)]]) {
+      const host = new FakeHost()
+      host.rejectWith = () => ({ t: 'welcome', v: 1, ek, sig })
+      const t = transportFor(host)
+      t.start()
+      await until(() => host.conns[0]?.socket.closeCode === 4002, `close 4002 for ${ek.length}/${sig.length}`)
+      assert.notEqual(t.state.kind, 'stopped', 'not taken for an identity change')
+      t.shutdown()
+    }
+  })
+})
+
+describe('a relay that refuses the upgrade', () => {
+  const cloud = computer({ urls: [], cloud: 'https://api.example.com' })
+  const refuse = (...statuses: (number | null)[]) => (n: number) => statuses[n] ?? null
+
+  test('403 is retried three times in a row, then the transport stops as unauthorized', async () => {
+    const host = new FakeHost()
+    host.refuseWith = () => 403
+    const t = transportFor(host, { computer: cloud })
+    t.start()
+    await until(() => t.state.kind === 'stopped', 'stopped')
+    assert.deepEqual(t.state, { kind: 'stopped', why: 'unauthorized' })
+    await pause(80)
+    assert.equal(host.conns.length, 4, 'one try and three retries')
+    await assert.rejects(t.call('echo', 1, 500), (e: HostError) => e.status === 401)
+  })
+
+  test('a finished handshake resets the count of refusals', async () => {
+    const host = new FakeHost()
+    host.refuseWith = refuse(403, 403, 403, null, 403, 403, 403)
+    const t = transportFor(host, { computer: cloud })
+    t.start()
+    await until(() => t.state.kind === 'ready', 'ready after three refusals')
+    assert.equal(host.conns.length, 4)
+    host.conns[3]!.socket.end(1006)
+    await until(() => host.conns.length === 8 && t.state.kind === 'ready', 'the fifth refusal to be retried')
+    assert.equal(await t.call('echo', 2, 2000), 2)
+  })
+
+  test('426 stops as upgradeRequired at once; other statuses retry', async () => {
+    const upgrade = new FakeHost()
+    upgrade.refuseWith = refuse(426)
+    const t = transportFor(upgrade, { computer: cloud })
+    t.start()
+    await until(() => t.state.kind === 'stopped', 'stopped')
+    assert.deepEqual(t.state, { kind: 'stopped', why: 'upgradeRequired' })
+    await assert.rejects(t.call('echo', 1, 500), (e: HostError) => e.status === 426)
+    await pause(60)
+    assert.equal(upgrade.conns.length, 1)
+
+    const flaky = new FakeHost()
+    flaky.refuseWith = refuse(500, 502, 403)
+    const u = transportFor(flaky, { computer: cloud })
+    u.start()
+    await until(() => u.state.kind === 'ready', 'ready after 500, 502 and one 403')
+    assert.equal(flaky.conns.length, 4)
+    assert.equal(await u.call('echo', 1, 2000), 1)
   })
 })
 

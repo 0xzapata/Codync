@@ -7,6 +7,7 @@ import { HostError } from './host-client.ts'
 /** Host limits (channel.rs MAX_REQUESTS, MAX_SUBS). */
 export const MAX_CALLS = 32
 export const MAX_SUBS = 4
+const PROBE_TIMEOUT_MS = 20_000
 
 interface Call {
   id: number
@@ -90,12 +91,10 @@ export class RpcMux {
 
   /**
    * A cheap read-only call whose answer nobody awaits: proof of life for a direct channel. The WHATWG WebSocket API shows
-   * no ping or pong frames, so the host's 15 s pings can't be seen from JS.
+   * no ping or pong frames, so the host's 15 s pings can't be seen from JS. It takes a slot like any call: the host counts it.
    */
   probe() {
-    try {
-      this.send?.(JSON.stringify({ id: ++this.nextId, m: 'usage', b: null }))
-    } catch {}
+    if (this.send) this.call('usage', null, PROBE_TIMEOUT_MS).catch(() => {})
   }
 
   /** One decrypted message from the host. */
