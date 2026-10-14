@@ -70,7 +70,7 @@ Unlock the phone when required. Build, install, launch, and visual inspection ar
 
 ## Android app
 
-The app is an Expo project in `apps/android/`. Install JDK 17, the Android SDK (platform 36, build-tools 36, NDK 27) and set `ANDROID_HOME`. `app.config.ts` reads `CODYNC_ENV` (`dev` by default, or `main`), the cloud settings from `apps/shared/Config/<env>.plist` and the version from `MARKETING_VERSION` in `apps/project.yml`. The first import from `apps/shared/core/` (alias `@core/*`) arrives with slice codync-j9c.2.
+The app is an Expo project in `apps/android/`. Install JDK 17, the Android SDK (platform 36, build-tools 36, NDK 27) and set `ANDROID_HOME`. `app.config.ts` reads `CODYNC_ENV` (`dev` by default, or `main`), the cloud settings from `apps/shared/Config/<env>.plist` and the version from `MARKETING_VERSION` in `apps/project.yml`. The app imports `apps/shared/core/` through the `@core/*` alias, so run `npm ci` there too.
 
 ```sh
 cd apps/android && npm ci && npm run typecheck && npm test
@@ -79,6 +79,30 @@ npm run prebuild && cd android && ./gradlew assembleDebug   # APK without a devi
 ```
 
 `android/` is generated build output and stays out of git. Codync Dev (`com.pokai.codync.android.dev`) and Codync (`com.pokai.codync.android`) install side by side. `npm run android:main` builds the release variant.
+
+### Android release builds
+
+- **Version**: `versionName` is `MARKETING_VERSION`; `versionCode` is `major * 10000 + minor * 100 + patch` (2.16.0 is 21600; `versionCode()` in `apps/android/app-environment.ts` throws when minor or patch is over 99). Each release therefore has a higher code, which Android needs to install it over the previous one.
+- **Signing**: `plugins/release-signing.js` reads four environment variables when Gradle configures the project. All four set: the release build type signs with them. None set: it keeps the debug key (local builds). Some set: the build fails and names the missing ones.
+
+  | Variable | Value |
+  | --- | --- |
+  | `CODYNC_ANDROID_KEYSTORE` | path to the keystore file |
+  | `CODYNC_ANDROID_KEYSTORE_PASSWORD` | keystore password |
+  | `CODYNC_ANDROID_KEY_ALIAS` | key alias |
+  | `CODYNC_ANDROID_KEY_PASSWORD` | key password |
+
+- **Build** (about 15 minutes; `-PreactNativeArchitectures=arm64-v8a` builds one ABI instead of four):
+
+  ```sh
+  cd apps/android && CODYNC_ENV=main npx expo prebuild --platform android --clean --no-install
+  cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a   # app/build/outputs/apk/release/app-release.apk
+  ```
+
+- **Install over a previous version**: the new APK must be signed with the same key as the installed one. A debug-signed or differently signed build needs the old app uninstalled first, which deletes its data. Keep the release keystore and its passwords; a lost key means every phone must reinstall.
+- **CI**: `.github/workflows/android.yml` runs typecheck, tests and the version check on pull requests and on pushes to `dev` and `main`. `.github/workflows/release-android.yml` builds the APK on every `v*` tag (all four ABIs), checks that it is not debug-signed and that its version matches the tag, and attaches `codync-android.apk` and `codync-android.apk.sha256` to the GitHub release. Pull requests build arm64 only and upload the APK as an artifact; fork pull requests have no secrets and use the debug key. The workflow needs the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0` of the keystore), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+- **Download URL**: `https://github.com/leepokai/Codync/releases/latest/download/codync-android.apk` (the in-app update card links it).
+- **Push**: Firebase push needs `google-services.json`, which is not in git; neither the plugin nor the workflows require it yet.
 
 ## Component checks
 

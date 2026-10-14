@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ExpoConfig } from 'expo/config'
-import { ENVIRONMENTS, parseEnv } from './app-environment.ts'
+import { ENVIRONMENTS, parseEnv, versionCode } from './app-environment.ts'
 
 const env = parseEnv(process.env.CODYNC_ENV)
 const { name, androidPackage, scheme } = ENVIRONMENTS[env]
@@ -28,6 +28,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   android: {
     package: androidPackage,
+    versionCode: versionCode(version),
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -41,6 +42,7 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-sqlite',
     'expo-system-ui',
+    './plugins/release-signing.js',
     ['expo-camera', { cameraPermission: 'Codync uses the camera to scan the pairing code that your computer shows.', recordAudioAndroid: false }],
   ],
   experiments: { typedRoutes: true },

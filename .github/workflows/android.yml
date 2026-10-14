@@ -1,0 +1,45 @@
+name: Android
+
+# Checks for the Android app (apps/android). The release-signed APK is built by release-android.yml.
+on:
+  pull_request:
+    paths: ["apps/android/**", "apps/shared/core/**", ".github/workflows/android.yml"]
+  push:
+    branches: [dev, main]
+    paths: ["apps/android/**", "apps/shared/core/**", ".github/workflows/android.yml"]
+
+# A newer push to the same PR supersedes the run in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            apps/shared/core/package-lock.json
+            apps/android/package-lock.json
+      # apps/android imports apps/shared/core, which brings its own @noble dependencies.
+      - run: npm ci
+        working-directory: apps/shared/core
+      - run: npm ci
+        working-directory: apps/android
+      - name: Version matches the host
+        # The host's minApp is compared with this app's version (docs/reference/compatibility.md).
+        # app.config.ts takes the app version from MARKETING_VERSION, so all three must agree.
+        working-directory: apps/android
+        run: |
+          APP=$(node -p 'require("./package.json").version')
+          HOST=$(python3 -c 'import tomllib; print(tomllib.load(open("../../host/Cargo.toml", "rb"))["package"]["version"])')
+          IOS=$(sed -n 's/^ *MARKETING_VERSION: *//p' ../project.yml | head -1)
+          test "$APP" = "$HOST" -a "$APP" = "$IOS" || { echo "apps/android ($APP), host ($HOST) and MARKETING_VERSION ($IOS) must match"; exit 1; }
+      - run: npm run typecheck
+        working-directory: apps/android
+      - run: npm test
+        working-directory: apps/android
