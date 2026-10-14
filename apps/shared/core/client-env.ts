@@ -17,6 +17,10 @@ export interface FileSink {
 /** What each client app gives the stores. */
 export interface ClientEnv {
   appVersion: string
+  /** The events `client` BotSync sends: the host counts only "ios" and "android" as a connected phone and holds its pushes. */
+  client: 'desktop' | 'android'
+  /** The oldest host this app works with (docs/reference/compatibility.md). */
+  minHost: string
   storage: KeyValueStore
   files: FileSink
 }

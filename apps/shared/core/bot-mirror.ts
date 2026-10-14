@@ -23,6 +23,10 @@ export type Connection =
   | { kind: 'offline'; message: string }
   | { kind: 'unauthorized'; message: string }
 
+/** Where one computer's mirror and composer drafts are kept in `env.storage`. */
+export const mirrorCacheKey = (computerId: string, contextId = 'local') => `codync-mirror-${contextId}-${computerId}`
+export const draftsKey = (computerId: string, contextId = 'local') => `codync-drafts-v1-${JSON.stringify([contextId, computerId])}`
+
 /**
  * The state half of `BotStore`: one computer's mirror (bots, transcripts), the selectors views
  * read, entry merging and the on-device cache.
@@ -72,7 +76,7 @@ export class BotMirror extends Observable {
     this.makeTransport = makeTransport
     this.env = env
     this.contextId = contextId
-    this.composerDrafts = new ComposerDrafts(env.storage, `codync-drafts-v1-${JSON.stringify([contextId, computer.id])}`,
+    this.composerDrafts = new ComposerDrafts(env.storage, draftsKey(computer.id, contextId),
       () => this.setError("Couldn't save the draft on this device. Your text is still here; keep this window open until you send or copy it."))
     this.loadCache()
   }
@@ -100,7 +104,7 @@ export class BotMirror extends Observable {
 
   get mismatch(): VersionMismatch | null {
     if (!this.hostVersion) return null
-    const found = checkVersions(this.env.appVersion, this.hostVersion.version, this.hostVersion.minApp)
+    const found = checkVersions(this.env.appVersion, this.hostVersion.version, this.hostVersion.minApp, this.env.minHost)
     if (found) return found
     if (this.unreadable && isBelow(this.env.appVersion, this.hostVersion.version)) return { kind: 'updateApp', minimum: this.hostVersion.version }
     return null
@@ -212,7 +216,7 @@ export class BotMirror extends Observable {
   // MARK: cache (instant launch, offline reading)
 
   private get cacheKey() {
-    return `codync-mirror-${this.contextId}-${this.computer.id}`
+    return mirrorCacheKey(this.computer.id, this.contextId)
   }
 
   private loadCache() {
