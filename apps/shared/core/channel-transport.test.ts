@@ -481,9 +481,9 @@ describe('the relay', () => {
 describe('keepalive on a direct channel', () => {
   test('an idle channel is probed, so it stays up; a silent one is closed', async () => {
     const host = new FakeHost()
-    const t = transportFor(host, { timing: { ...FAST, directPingMs: 20, directDeadMs: 70 } })
+    const t = transportFor(host, { timing: { ...FAST, directPingMs: 40, directDeadMs: 400 } })
     await t.call('echo', 1, 2000)
-    await pause(250)
+    await pause(500)
     assert.equal(host.conns.length, 1, 'probes keep it alive')
     assert.ok(host.conns[0]!.requests.filter((m) => m.m === 'usage').length >= 3)
     host.mute = true

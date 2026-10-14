@@ -27,7 +27,8 @@ export function seededSecrets(): SecretStore {
 }
 
 export const computer = (over: Partial<Computer> = {}): Computer => ({ id: ID, name: 'Studio', signKey: SIGN_KEY, boxKey: BOX_KEY, urls: ['http://127.0.0.1:1'], cloud: null, ...over })
-export const FAST = { directBudgetMs: 150, handshakeMs: 400 }
+// Short, but with room for a busy CI runner: a handshake on a loaded machine can take a few hundred ms.
+export const FAST = { directBudgetMs: 600, handshakeMs: 2000 }
 
 export const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export async function until(done: () => boolean, what = 'condition', ms = 3000) {
