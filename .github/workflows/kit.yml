@@ -3,7 +3,7 @@ name: iOS Kit
 # The iPhone app's Swift package (apps/ios/Kit): models, client, stores and screens.
 on:
   pull_request:
-    paths: ["apps/ios/**", "docs/reference/fixtures/remote-relay-vectors.json", ".github/workflows/kit.yml", "tools/check-ios-motion.sh"]
+    paths: ["apps/ios/**", "docs/reference/fixtures/remote-relay-vectors.json", ".github/workflows/kit.yml", "tools/check-ios-motion.sh", "tools/check-ios-motion.py"]
 
 # A newer push to the same PR supersedes the run in progress; tag runs always finish.
 concurrency:

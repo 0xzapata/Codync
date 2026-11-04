@@ -75,6 +75,8 @@ No scroll bars: scroll indicators never show (`.scrollIndicators(.never)` on the
 
 Anything with a background fill gets no extra drawn border. Use `Palette` and `Motion`; visibility changes animate and honor Reduce Motion. Icon-only actions have an accessibility label and desktop help where applicable. Reserve text for actions an icon cannot clearly express.
 
+Every animation site passes its animation through the gate: `withAnimation(Motion.reduced(_:reduce:))` or `.motionAnimation(_:value:)`, with `reduceMotion ? nil` where the animation is a ternary. `tools/check-ios-motion.py` (run by `tools/check-ios-motion.sh` in CI) fails the build when a `withAnimation`, `.animation` or animation-carrying transaction names its animation without the gate. It reads the call's own argument, so a gate written elsewhere on the line or in a comment does not count, and it treats `withAnimation { }` as ungated because that form takes no animation at all.
+
 ## Motion and status
 
 `CharacterAvatar` identifies a bot. `ThinkingOrb` conveys working, searching, listening or connecting and needs adjacent text or an accessible outer label. In-app animation pauses off-screen, when inactive, or with Reduce Motion. Widgets/activities use static frames.

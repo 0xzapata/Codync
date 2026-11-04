@@ -23,3 +23,6 @@ brag-output*/
 
 # Launch video projects
 videos/
+
+# Python bytecode from the tools/ scripts
+__pycache__/
